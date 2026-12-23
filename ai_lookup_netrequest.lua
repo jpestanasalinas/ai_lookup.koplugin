@@ -6,9 +6,11 @@ Hace red, asi que debe llamarse desde un subproceso (Trapper).
 
 local http = require("socket.http")
 local https = require("ssl.https")
+local logger = require("logger")
 local ltn12 = require("ltn12")
 local socket = require("socket")
 local socketutil = require("socketutil")
+local Tls = require("ai_lookup_tls")
 local _ = require("ai_lookup_i18n")
 
 local NetRequest = {}
@@ -43,7 +45,23 @@ function NetRequest.send(options)
         request.sink = socketutil.table_sink(chunks)
     end
 
-    local client = options.url:lower():sub(1, 7) == "http://" and http.request or https.request
+    local client = http.request
+    if options.url:lower():sub(1, 7) ~= "http://" then
+        client = https.request
+        local mode = Tls.mode()
+        if mode == "plugin" then
+            -- ssl.https no admite "create": se usa socket.http con uno propio.
+            -- Como ssl.https, no funciona a traves de un proxy.
+            if http.PROXY then
+                socketutil:reset_timeout()
+                return nil, "proxy not supported"
+            end
+            request.create = Tls.creator(options.block_timeout)
+            client = http.request
+        elseif mode == "none" then
+            logger.warn("AI Lookup: no CA bundle, the server certificate is not verified")
+        end
+    end
 
     local ok, code, headers, status = pcall(function()
         return socket.skip(1, client(request))

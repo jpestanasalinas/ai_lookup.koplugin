@@ -217,6 +217,7 @@ the provider's official list.
 | The model no longer exists | Use **Choose model from available list**. |
 | HTML tags show up in the answer | Set **Output format** to `Plain text`. |
 | No button in the dictionary | It requires KOReader v2026.07; use the highlight menu. |
+| "certificate verify failed" | Check the device's date and time. If they're right, the network may be intercepting the connection: try another one. |
 
 ## Notes
 
@@ -224,6 +225,9 @@ the provider's official list.
   responsive and you can cancel by tapping the screen while "Consulting the AI…" is
   shown.
 - Works on Kindle, Kobo, PocketBook and Android.
+- HTTPS connections check the server's certificate. KOReader versions that don't
+  do it themselves and ship no certificate file (such as v2026.03 and earlier)
+  can't check it: update KOReader.
 - The API key is stored on the device, in `settings/ai_lookup.lua`. Don't share it.
 - This plugin sends your selection and its context to an external service. Keep
   that in mind if you read sensitive content.
@@ -262,6 +266,7 @@ ai_lookup.koplugin/
 ├── ai_lookup_answercache.lua # saved answers
 ├── ai_lookup_apierror.lua    # API error messages
 ├── ai_lookup_netrequest.lua  # shared HTTP requests
+├── ai_lookup_tls.lua         # certificate verification
 ├── ai_lookup_textutil.lua    # Markdown and context trimming
 ├── ai_lookup_dictentry.lua   # dictionary entry: parsing and layout
 ├── ai_lookup_dictview.lua    # dictionary entry window
