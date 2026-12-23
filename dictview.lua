@@ -28,6 +28,8 @@ local DictView = InputContainer:extend{
     css = nil,
     -- Si se indica, se anade un boton "Copy" que la invoca.
     copy_callback = nil,
+    -- Si se indica, se anade un boton "Save as note" que la invoca.
+    note_callback = nil,
     -- Si se indica, se anade un boton "Ask again" que cierra la ventana y la
     -- invoca.
     refresh_callback = nil,
@@ -63,6 +65,9 @@ function DictView:init()
     local buttons = {}
     if self.copy_callback then
         buttons[#buttons + 1] = { text = _("Copy"), callback = self.copy_callback }
+    end
+    if self.note_callback then
+        buttons[#buttons + 1] = { text = _("Save as note"), callback = self.note_callback }
     end
     if self.refresh_callback then
         buttons[#buttons + 1] = {

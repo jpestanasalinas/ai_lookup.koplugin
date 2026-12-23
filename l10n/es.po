@@ -43,6 +43,27 @@ msgstr "Actualizar"
 msgid "Ask again"
 msgstr "Consultar de nuevo"
 
+msgid "Save as note"
+msgstr "Guardar como nota"
+
+msgid "Answer saved as a note."
+msgstr "Respuesta guardada como nota."
+
+msgid "This answer is already in the note."
+msgstr "Esta respuesta ya está en la nota."
+
+msgid "This highlight already has a note."
+msgstr "Este resaltado ya tiene una nota."
+
+msgid "Append"
+msgstr "Añadir"
+
+msgid "Replace"
+msgstr "Reemplazar"
+
+msgid "Could not highlight the selection."
+msgstr "No se pudo resaltar la selección."
+
 msgid "Copied to clipboard."
 msgstr "Copiado al portapapeles."
 

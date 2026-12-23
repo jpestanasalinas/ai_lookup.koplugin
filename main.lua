@@ -21,12 +21,14 @@ local DataStorage = require("datastorage")
 local Device = require("device")
 local DictEntry = require("dictentry")
 local DictView = require("dictview")
+local Event = require("ui/event")
 local InfoMessage = require("ui/widget/infomessage")
 local InputDialog = require("ui/widget/inputdialog")
 local KeyValuePage = require("ui/widget/keyvaluepage")
 local LuaSettings = require("luasettings")
 local NetRequest = require("netrequest")
 local NetworkMgr = require("ui/network/manager")
+local NoteSave = require("notesave")
 local SpinWidget = require("ui/widget/spinwidget")
 local TextViewer = require("ui/widget/textviewer")
 local Trapper = require("ui/trapper")
@@ -477,6 +479,16 @@ function AILookup:lookup(reader_highlight)
     local cache_key = self.cache:key(request_config.endpoint, request_config.model,
         request_config.system_prompt, prompt, book)
 
+    -- Copia de la seleccion: cuando se pulse "Guardar como nota" KOReader puede
+    -- haberla borrado ya.
+    local save_note
+    if self.ui.annotation and selected.pos0 and selected.pos1 then
+        local snapshot = util.tableDeepCopy(selected)
+        save_note = function(note)
+            self:saveAsNote(reader_highlight, snapshot, note)
+        end
+    end
+
     local query
     local function parseEntry(text)
         if config.answer_style ~= "explanation" then
@@ -486,9 +498,9 @@ function AILookup:lookup(reader_highlight)
 
     local function show(entry, text, refresh_callback)
         if entry then
-            self:showEntry(entry, config, refresh_callback)
+            self:showEntry(entry, config, save_note, refresh_callback)
         else
-            self:showResult(selection, text, refresh_callback)
+            self:showResult(selection, text, save_note, refresh_callback)
         end
     end
 
@@ -569,10 +581,72 @@ local function copy_to_clipboard(text)
     UIManager:show(InfoMessage:new{ text = _("Copied to clipboard.") })
 end
 
+-- Pone la nota en un resaltado, avisando a KOReader igual que su editor de
+-- notas.
+function AILookup:setHighlightNote(reader_highlight, index, note)
+    local item = self.ui.annotation.annotations[index]
+    local had_note = item.note ~= nil
+    item.note = note
+    reader_highlight:writePdfAnnotation("content", item, note)
+    local event = { item }
+    if not had_note then
+        event.nb_highlights_added = -1
+        event.nb_notes_added = 1
+    end
+    self.ui:handleEvent(Event:new("AnnotationsModified", event))
+
+    -- El menu de resaltado sigue abierto debajo y su seleccion ya no vale.
+    if reader_highlight.highlight_dialog then
+        UIManager:close(reader_highlight.highlight_dialog)
+        reader_highlight.highlight_dialog = nil
+    end
+    reader_highlight:clear()
+    UIManager:setDirty(self.ui.dialog, "ui")
+    UIManager:show(InfoMessage:new{ text = _("Answer saved as a note.") })
+end
+
+-- Resalta la seleccion, si no lo estaba, y guarda el texto como su nota. Si ya
+-- tiene una nota distinta, pregunta si anadirlo o reemplazarla.
+function AILookup:saveAsNote(reader_highlight, selected, text)
+    local annotations = self.ui.annotation.annotations
+    local index = NoteSave.findHighlight(annotations, selected, self.ui.paging)
+    if not index then
+        reader_highlight.selected_text = util.tableDeepCopy(selected)
+        index = reader_highlight:saveHighlight()
+        if not index then
+            UIManager:show(InfoMessage:new{ text = _("Could not highlight the selection.") })
+            return
+        end
+    end
+
+    local note = annotations[index].note
+    if not note then
+        self:setHighlightNote(reader_highlight, index, text)
+    elseif NoteSave.contains(note, text) then
+        UIManager:show(InfoMessage:new{ text = _("This answer is already in the note.") })
+    else
+        UIManager:show(ConfirmBox:new{
+            text = _("This highlight already has a note."),
+            ok_text = _("Append"),
+            ok_callback = function()
+                self:setHighlightNote(reader_highlight, index, NoteSave.append(note, text))
+            end,
+            other_buttons = { {
+                {
+                    text = _("Replace"),
+                    callback = function()
+                        self:setHighlightNote(reader_highlight, index, text)
+                    end,
+                },
+            } },
+        })
+    end
+end
+
 -- Muestra una entrada de diccionario: en la ventana propia o, con el formato de
 -- texto plano, en el visor de texto.
 -- refresh_callback solo llega con las respuestas guardadas.
-function AILookup:showEntry(entry, config, refresh_callback)
+function AILookup:showEntry(entry, config, save_note, refresh_callback)
     local plain = DictEntry.toPlain(entry, config.language)
     local copy_callback
     if Device:hasClipboard() then
@@ -581,9 +655,16 @@ function AILookup:showEntry(entry, config, refresh_callback)
         end
     end
 
+    local note_callback
+    if save_note then
+        note_callback = function()
+            save_note(plain)
+        end
+    end
+
     local title = refresh_callback and _("AI Lookup (saved)") or _("AI Lookup")
     if config.output_format == "plain" then
-        self:showTextViewer({ title = title, text = plain }, copy_callback, refresh_callback)
+        self:showTextViewer({ title = title, text = plain }, copy_callback, note_callback, refresh_callback)
         return
     end
 
@@ -592,16 +673,21 @@ function AILookup:showEntry(entry, config, refresh_callback)
         html_body = DictEntry.toHtml(entry, config.language),
         css = DictEntry.CSS,
         copy_callback = copy_callback,
+        note_callback = note_callback,
         refresh_callback = refresh_callback,
     })
 end
 
--- Muestra el visor de texto con los botones "Copy" y "Ask again" que procedan.
-function AILookup:showTextViewer(options, copy_callback, refresh_callback)
+-- Muestra el visor de texto con los botones "Copy", "Save as note" y "Ask
+-- again" que procedan.
+function AILookup:showTextViewer(options, copy_callback, note_callback, refresh_callback)
     local viewer
     local row = {}
     if copy_callback then
         row[#row + 1] = { text = _("Copy"), callback = copy_callback }
+    end
+    if note_callback then
+        row[#row + 1] = { text = _("Save as note"), callback = note_callback }
     end
     if refresh_callback then
         row[#row + 1] = {
@@ -618,7 +704,7 @@ function AILookup:showTextViewer(options, copy_callback, refresh_callback)
     UIManager:show(viewer)
 end
 
-function AILookup:showResult(selection, text, refresh_callback)
+function AILookup:showResult(selection, text, save_note, refresh_callback)
     local output_format = self:getConfig().output_format
     local plain = TextUtil.markdownToPlain(text)
     if #plain > MAX_ANSWER_CHARS then
@@ -641,13 +727,20 @@ function AILookup:showResult(selection, text, refresh_callback)
         end
     end
 
+    local note_callback
+    if save_note then
+        note_callback = function()
+            save_note(plain)
+        end
+    end
+
     local title = refresh_callback and _("AI Lookup (saved)") or _("AI Lookup")
     self:showTextViewer({
         title = title .. ": " .. capitalize_first(selection),
         title_multilines = true,
         text = display_text,
         text_format = text_format,
-    }, copy_callback, refresh_callback)
+    }, copy_callback, note_callback, refresh_callback)
 end
 
 --==========================================================================

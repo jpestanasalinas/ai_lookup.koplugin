@@ -3,7 +3,7 @@
 
 package.path = "./?.lua;./spec/?.lua;" .. package.path
 
-local SPECS = { "dictentry_spec", "textutil_spec", "updater_spec" }
+local SPECS = { "dictentry_spec", "notesave_spec", "textutil_spec", "updater_spec" }
 
 local passed, failed = 0, 0
 local group = ""

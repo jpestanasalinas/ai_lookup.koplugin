@@ -91,6 +91,10 @@ contenido) y lo ignora.
    resaltado. Ese menú también sale con una sola palabra si arrastras un poco.
 4. Espera unos segundos: verás la respuesta. Puedes copiarla con **Copy**.
 
+Con **Save as note** se resalta la selección y la respuesta se guarda, en texto
+plano, como nota de ese resaltado. Si el resaltado ya tiene una nota, puedes
+añadir la respuesta al final (**Append**), sustituirla (**Replace**) o cancelar.
+
 El botón de la ventana del diccionario requiere KOReader v2026.07 o posterior;
 en versiones anteriores usa el menú de resaltado. Solo aparece cuando la palabra
 consultada es la seleccionada en el libro, porque es la única de la que hay
@@ -219,6 +223,7 @@ ai_lookup.koplugin/
 ├── textutil.lua               # Markdown y recorte del contexto
 ├── dictentry.lua              # entrada de diccionario: lectura y composición
 ├── dictview.lua               # ventana de la entrada de diccionario
+├── notesave.lua               # guardar la respuesta como nota
 ├── updater.lua                # actualización desde el dispositivo
 ├── ai_lookup_i18n.lua         # carga de las traducciones
 ├── l10n/                      # traducciones de la interfaz (es.po)
