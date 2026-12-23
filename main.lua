@@ -189,6 +189,63 @@ local function first_char_len(s)
     return 1
 end
 
+-- Indica si el byte es de continuacion UTF-8 (no inicia un caracter).
+local function is_continuation_byte(b)
+    return b ~= nil and b >= 0x80 and b < 0xC0
+end
+
+-- Primeros max_bytes bytes de la cadena, sin partir un caracter UTF-8.
+local function utf8_head(s, max_bytes)
+    if #s <= max_bytes then
+        return s
+    end
+    local last = max_bytes
+    while last > 0 and is_continuation_byte(s:byte(last + 1)) do
+        last = last - 1
+    end
+    return s:sub(1, last)
+end
+
+-- Ultimos max_bytes bytes de la cadena, sin partir un caracter UTF-8.
+local function utf8_tail(s, max_bytes)
+    if #s <= max_bytes then
+        return s
+    end
+    local first = #s - max_bytes + 1
+    while is_continuation_byte(s:byte(first)) do
+        first = first + 1
+    end
+    return s:sub(first)
+end
+
+local function collapse_spaces(s)
+    return ((s or ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
+end
+
+-- Une el texto anterior, la seleccion marcada con [[...]] y el posterior. Si no
+-- caben en MAX_CONTEXT_CHARS bytes, recorta los extremos mas alejados de la
+-- seleccion, que se conserva siempre entera. Cada lado dispone de la mitad del
+-- espacio, mas lo que no use el otro.
+local function build_context(selection, before, after)
+    local marked = "[[" .. collapse_spaces(selection) .. "]]"
+    before = collapse_spaces(before)
+    after = collapse_spaces(after)
+
+    -- Se descuentan los dos espacios que rodean la seleccion.
+    local available = math.max(0, MAX_CONTEXT_CHARS - #marked - 2)
+    local before_budget = math.max(math.floor(available / 2), available - #after)
+    local after_budget = available - math.min(#before, before_budget)
+
+    if #before > before_budget then
+        before = "…" .. utf8_tail(before, before_budget)
+    end
+    if #after > after_budget then
+        after = utf8_head(after, after_budget) .. "…"
+    end
+
+    return collapse_spaces(before .. " " .. marked .. " " .. after)
+end
+
 -- Pone en mayuscula la primera letra de la seleccion (seguro en UTF-8).
 local function capitalize_first(text)
     if not text or text == "" then
@@ -291,11 +348,7 @@ function AILookup:getBookDescription()
 end
 
 function AILookup:buildUserPrompt(config, selection, before, after)
-    local context = ((before or "") .. " [[" .. selection .. "]] " .. (after or "")):gsub("%s+", " ")
-    context = context:gsub("^%s+", ""):gsub("%s+$", "")
-    if #context > MAX_CONTEXT_CHARS then
-        context = context:sub(1, MAX_CONTEXT_CHARS) .. "…"
-    end
+    local context = build_context(selection, before, after)
 
     if config.answer_style == "explanation" then
         return T(
@@ -541,7 +594,7 @@ function AILookup:showResult(selection, text)
     local output_format = self:getConfig().output_format
     local plain = markdown_to_plain(text)
     if #plain > MAX_ANSWER_CHARS then
-        plain = plain:sub(1, MAX_ANSWER_CHARS) .. "…"
+        plain = utf8_head(plain, MAX_ANSWER_CHARS) .. "…"
         text = plain
     end
 
