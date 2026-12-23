@@ -40,7 +40,8 @@ local socketutil = require("socketutil")
 local util = require("util")
 local Updater = require("updater")
 local Utf8Proc = require("ffi/utf8proc")
-local _ = require("gettext")
+local _ = require("ai_lookup_i18n")
+local gettext = require("gettext")
 local T = require("ffi/util").template
 
 -- Valores por defecto: Groq es gratuito y solo requiere pegar una API key.
@@ -290,7 +291,7 @@ end
 -- Idioma de respuesta mientras no se elija otro: el de la interfaz de KOReader.
 local function default_language()
     -- Puede llevar region ("pt_BR", "it_IT"): solo cuenta la primera parte.
-    local code = type(_.current_lang) == "string" and _.current_lang:match("^%a+")
+    local code = type(gettext.current_lang) == "string" and gettext.current_lang:match("^%a+")
     return LANGUAGE_BY_CODE[code] or FALLBACK_LANGUAGE
 end
 
@@ -469,9 +470,9 @@ function AILookup:getBookDescription()
         authors = table.concat(authors, ", ")
     end
     if authors and authors ~= "" then
-        return T(_("The book is «%1» by %2. "), props.title, authors)
+        return T("The book is «%1» by %2. ", props.title, authors)
     end
-    return T(_("The book is «%1». "), props.title)
+    return T("The book is «%1». ", props.title)
 end
 
 function AILookup:buildUserPrompt(config, selection, before, after)
@@ -838,7 +839,7 @@ function AILookup:addToMainMenu(menu_items)
             },
             {
                 text_func = function()
-                    return T(_("Answer language: %1"), self:getConfig().language)
+                    return T(_("Answer language: %1"), _(self:getConfig().language))
                 end,
                 keep_menu_open = true,
                 callback = function(touchmenu_instance)
@@ -1109,7 +1110,7 @@ function AILookup:fetchAndChooseModel(touchmenu_instance)
                 end
                 if not result.ok then
                     UIManager:show(InfoMessage:new{
-                        text = T(_("Could not fetch models:\n%1"), tostring(result.error or "unknown error")),
+                        text = T(_("Could not fetch models:\n%1"), tostring(result.error or _("unknown error"))),
                     })
                     return
                 end
@@ -1165,13 +1166,13 @@ function AILookup:showLanguagePicker(touchmenu_instance)
     local kv_pairs = {}
     for _idx, lang in ipairs(LANGUAGES) do
         table.insert(kv_pairs, {
-            lang,
+            _(lang),
             lang == current and current_label or "",
             callback = function()
                 self.settings:saveSetting("language", lang)
                 self.settings:flush()
                 UIManager:close(picker)
-                UIManager:show(InfoMessage:new{ text = T(_("Answer language set to %1."), lang) })
+                UIManager:show(InfoMessage:new{ text = T(_("Answer language set to %1."), _(lang)) })
                 if touchmenu_instance then
                     touchmenu_instance:updateItems()
                 end

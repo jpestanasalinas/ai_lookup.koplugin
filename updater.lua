@@ -15,7 +15,7 @@ local logger = require("logger")
 local NetRequest = require("netrequest")
 local util = require("ffi/util")
 local lfs = require("libs/libkoreader-lfs")
-local _ = require("gettext")
+local _ = require("ai_lookup_i18n")
 local T = util.template
 
 local REQUEST_BLOCK_TIMEOUT = 30

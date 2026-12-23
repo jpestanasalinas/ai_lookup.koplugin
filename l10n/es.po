@@ -1,0 +1,454 @@
+# Spanish translation of AI Lookup.
+msgid ""
+msgstr ""
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+# _meta.lua
+
+msgid "Uses AI to explain the meaning and context of a selected word or phrase."
+msgstr "Consulta con IA el significado y el contexto de una palabra o frase seleccionada."
+
+# General
+
+msgid "AI Lookup"
+msgstr "AI Lookup"
+
+msgid "AI Lookup (saved)"
+msgstr "AI Lookup (guardada)"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Close"
+msgstr "Cerrar"
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Set"
+msgstr "Guardar"
+
+msgid "Delete"
+msgstr "Borrar"
+
+msgid "Restore"
+msgstr "Restaurar"
+
+msgid "Update"
+msgstr "Actualizar"
+
+msgid "Ask again"
+msgstr "Consultar de nuevo"
+
+msgid "Copied to clipboard."
+msgstr "Copiado al portapapeles."
+
+msgid "current"
+msgstr "actual"
+
+msgid "unknown error"
+msgstr "error desconocido"
+
+# Lookup
+
+msgid "Select a word or phrase first."
+msgstr "Selecciona primero una palabra o frase."
+
+msgid "Consulting the AI…"
+msgstr "Consultando a la IA…"
+
+msgid "Consultation interrupted."
+msgstr "Consulta interrumpida."
+
+msgid "Could not get an answer:\n%1"
+msgstr "No se pudo obtener una respuesta:\n%1"
+
+msgid "Could not get an answer: the consultation failed."
+msgstr "No se pudo obtener una respuesta: la consulta ha fallado."
+
+msgid "No API key configured yet.\nOpen the menu: Search → AI Lookup settings."
+msgstr "Aún no hay ninguna API key.\nAbre el menú: Buscar → Ajustes de AI Lookup."
+
+msgid "Could not encode the request."
+msgstr "No se pudo codificar la petición."
+
+msgid "The response is not valid JSON."
+msgstr "La respuesta no es un JSON válido."
+
+msgid "The API returned an error: "
+msgstr "La API ha devuelto un error: "
+
+msgid "The model returned an empty answer."
+msgstr "El modelo ha devuelto una respuesta vacía."
+
+msgid "network unreachable"
+msgstr "no hay acceso a la red"
+
+# HTTP errors
+
+msgid "You have reached the provider's rate limit."
+msgstr "Has alcanzado el límite de peticiones del proveedor."
+
+msgid "Wait a moment and try again."
+msgstr "Espera un momento y vuelve a intentarlo."
+
+msgid "Try again in %1 seconds."
+msgstr "Vuelve a intentarlo en %1 segundos."
+
+msgid "Try again after %1."
+msgstr "Vuelve a intentarlo después de %1."
+
+msgid "The provider rejected the request. Check your API key."
+msgstr "El proveedor ha rechazado la petición. Revisa tu API key."
+
+msgid "Not found. Check the model and the API endpoint."
+msgstr "No encontrado. Revisa el modelo y el endpoint de la API."
+
+msgid "The provider is unavailable. Try again later."
+msgstr "El proveedor no está disponible. Inténtalo más tarde."
+
+msgid "The server returned HTTP %1.\n%2"
+msgstr "El servidor ha devuelto HTTP %1.\n%2"
+
+msgid "%1 (HTTP %2)"
+msgstr "%1 (HTTP %2)"
+
+# configuration.lua
+
+msgid "configuration.lua has an error on line %1. Check that line and the one before it."
+msgstr "configuration.lua tiene un error en la línea %1. Revisa esa línea y la anterior."
+
+msgid "configuration.lua must return a table of settings (\"return { ... }\")."
+msgstr "configuration.lua debe devolver una tabla de ajustes (\"return { ... }\")."
+
+msgid "configuration.lua could not be loaded."
+msgstr "No se pudo cargar configuration.lua."
+
+# Settings menu
+
+msgid "AI Lookup settings"
+msgstr "Ajustes de AI Lookup"
+
+msgid "Set API key"
+msgstr "Introducir la API key"
+
+msgid "Change API key (current: %1…)"
+msgstr "Cambiar la API key (actual: %1…)"
+
+msgid "API key"
+msgstr "API key"
+
+msgid "Model: %1"
+msgstr "Modelo: %1"
+
+msgid "Model"
+msgstr "Modelo"
+
+msgid "Choose model from available list"
+msgstr "Elegir un modelo de la lista"
+
+msgid "API endpoint: %1"
+msgstr "Endpoint de la API: %1"
+
+msgid "API endpoint"
+msgstr "Endpoint de la API"
+
+msgid "Answer language: %1"
+msgstr "Idioma de la respuesta: %1"
+
+msgid "Answer language"
+msgstr "Idioma de la respuesta"
+
+msgid "Answer language set to %1."
+msgstr "Idioma de la respuesta: %1."
+
+msgid "Other (type manually)"
+msgstr "Otro (escribirlo a mano)"
+
+msgid "Answer style: %1"
+msgstr "Estilo de la respuesta: %1"
+
+msgid "Explanation"
+msgstr "Explicación"
+
+msgid "Dictionary"
+msgstr "Diccionario"
+
+msgid "Answer style set to dictionary."
+msgstr "Estilo de la respuesta: diccionario."
+
+msgid "Answer style set to explanation."
+msgstr "Estilo de la respuesta: explicación."
+
+msgid "Output format: %1"
+msgstr "Formato de salida: %1"
+
+msgid "Plain text"
+msgstr "Texto sin formato"
+
+msgid "Formatted"
+msgstr "Con formato"
+
+msgid "Output format set to plain text."
+msgstr "Formato de salida: texto sin formato."
+
+msgid "Output format set to formatted."
+msgstr "Formato de salida: con formato."
+
+msgid "Context words: %1"
+msgstr "Palabras de contexto: %1"
+
+msgid "Context words"
+msgstr "Palabras de contexto"
+
+msgid "How many words before and after the selection are sent as context."
+msgstr "Cuántas palabras antes y después de la selección se envían como contexto."
+
+msgid "Clear saved answers (%1)"
+msgstr "Borrar las respuestas guardadas (%1)"
+
+msgid "Delete all saved answers?"
+msgstr "¿Borrar todas las respuestas guardadas?"
+
+msgid "How to get a free API key"
+msgstr "Cómo conseguir una API key gratis"
+
+msgid "Create a free account at console.groq.com, generate an API key and paste it here.\nGroq is free and needs no credit card."
+msgstr "Crea una cuenta gratuita en console.groq.com, genera una API key y pégala aquí.\nGroq es gratis y no pide tarjeta."
+
+msgid "Restore default settings"
+msgstr "Restaurar los ajustes por defecto"
+
+msgid "Restore default settings?\n\nThis also deletes the API key saved from the menu."
+msgstr "¿Restaurar los ajustes por defecto?\n\nTambién se borra la API key guardada desde el menú."
+
+msgid "Settings restored to defaults."
+msgstr "Ajustes restaurados."
+
+# Model list
+
+msgid "Set your API key first."
+msgstr "Introduce primero tu API key."
+
+msgid "Fetching models…"
+msgstr "Obteniendo los modelos…"
+
+msgid "Could not parse the model list."
+msgstr "No se pudo interpretar la lista de modelos."
+
+msgid "No models available for this API key."
+msgstr "No hay modelos disponibles para esta API key."
+
+msgid "Could not fetch the model list (no response from the subprocess)."
+msgstr "No se pudo obtener la lista de modelos (el subproceso no ha respondido)."
+
+msgid "Could not fetch models:\n%1"
+msgstr "No se pudieron obtener los modelos:\n%1"
+
+msgid "AI Lookup error:\n%1"
+msgstr "Error de AI Lookup:\n%1"
+
+msgid "Choose a model"
+msgstr "Elige un modelo"
+
+msgid "Model set to %1."
+msgstr "Modelo: %1."
+
+# Updates
+
+msgid "Check for updates"
+msgstr "Buscar actualizaciones"
+
+msgid "Check for updates (v%1)"
+msgstr "Buscar actualizaciones (v%1)"
+
+msgid "Checking for updates…"
+msgstr "Buscando actualizaciones…"
+
+msgid "Could not determine the plugin folder."
+msgstr "No se pudo localizar la carpeta del plugin."
+
+msgid "This plugin was installed with git.\nUpdate it by running \"git pull\" from the plugin folder.\nAutomatic updates are disabled for git installs."
+msgstr "Este plugin se instaló con git.\nActualízalo ejecutando \"git pull\" en la carpeta del plugin.\nLas actualizaciones automáticas están desactivadas en las instalaciones con git."
+
+msgid "Could not check for updates."
+msgstr "No se pudo comprobar si hay actualizaciones."
+
+msgid "Could not check for updates (no response from the subprocess)."
+msgstr "No se pudo comprobar si hay actualizaciones (el subproceso no ha respondido)."
+
+msgid "Could not check for updates:\n%1"
+msgstr "No se pudo comprobar si hay actualizaciones:\n%1"
+
+msgid "You already have the latest version (v%1)."
+msgstr "Ya tienes la última versión (v%1)."
+
+msgid "A new version is available.\n\nInstalled: v%1\nAvailable: v%2\n\nUpdate now?"
+msgstr "Hay una versión nueva.\n\nInstalada: v%1\nDisponible: v%2\n\n¿Actualizar ahora?"
+
+msgid "Downloading the update…"
+msgstr "Descargando la actualización…"
+
+msgid "Update interrupted."
+msgstr "Actualización interrumpida."
+
+msgid "Installing the update…"
+msgstr "Instalando la actualización…"
+
+msgid "The update failed (no response from the subprocess)."
+msgstr "La actualización ha fallado (el subproceso no ha respondido)."
+
+msgid "The update failed:\n%1"
+msgstr "La actualización ha fallado:\n%1"
+
+msgid "AI Lookup updated to v%1.\n\nPlease restart KOReader to apply the changes."
+msgstr "AI Lookup se ha actualizado a la v%1.\n\nReinicia KOReader para aplicar los cambios."
+
+msgid "Could not reach GitHub: %1"
+msgstr "No se pudo conectar con GitHub: %1"
+
+msgid "Could not determine the latest version."
+msgstr "No se pudo determinar la última versión."
+
+msgid "Could not create %1: %2"
+msgstr "No se pudo crear %1: %2"
+
+msgid "The server returned HTTP %1."
+msgstr "El servidor ha devuelto HTTP %1."
+
+msgid "Could not open the downloaded file."
+msgstr "No se pudo abrir el archivo descargado."
+
+msgid "Could not extract the archive."
+msgstr "No se pudo extraer el archivo."
+
+msgid "the copy is incomplete"
+msgstr "la copia está incompleta"
+
+msgid "Could not determine the plugins folder."
+msgstr "No se pudo localizar la carpeta de plugins."
+
+msgid "Download failed: %1"
+msgstr "La descarga ha fallado: %1"
+
+msgid "Could not create a temporary folder. Is the plugins folder writable?"
+msgstr "No se pudo crear una carpeta temporal. ¿Se puede escribir en la carpeta de plugins?"
+
+msgid "Could not extract the update: %1"
+msgstr "No se pudo extraer la actualización: %1"
+
+msgid "The downloaded update does not contain the expected files."
+msgstr "La actualización descargada no contiene los archivos esperados."
+
+msgid "Version mismatch: downloaded %1, expected %2."
+msgstr "La versión no coincide: se ha descargado la %1 y se esperaba la %2."
+
+msgid "Could not preserve configuration.lua: %1\nNothing was changed."
+msgstr "No se pudo conservar configuration.lua: %1\nNo se ha cambiado nada."
+
+msgid "Could not move the current plugin. Is the plugins folder writable?"
+msgstr "No se pudo mover el plugin actual. ¿Se puede escribir en la carpeta de plugins?"
+
+msgid "Could not install the new version, nor restore the previous one.\n\nThe previous version is in:\n%1\n\nRename that folder to:\n%2\nbefore restarting KOReader."
+msgstr "No se pudo instalar la versión nueva ni restaurar la anterior.\n\nLa versión anterior está en:\n%1\n\nCambia el nombre de esa carpeta a:\n%2\nantes de reiniciar KOReader."
+
+msgid "Could not install the new version. The previous version was restored."
+msgstr "No se pudo instalar la versión nueva. Se ha restaurado la anterior."
+
+# Answer languages
+
+msgid "English"
+msgstr "Inglés"
+
+msgid "Spanish"
+msgstr "Español"
+
+msgid "French"
+msgstr "Francés"
+
+msgid "German"
+msgstr "Alemán"
+
+msgid "Italian"
+msgstr "Italiano"
+
+msgid "Portuguese"
+msgstr "Portugués"
+
+msgid "Dutch"
+msgstr "Neerlandés"
+
+msgid "Polish"
+msgstr "Polaco"
+
+msgid "Russian"
+msgstr "Ruso"
+
+msgid "Ukrainian"
+msgstr "Ucraniano"
+
+msgid "Turkish"
+msgstr "Turco"
+
+msgid "Arabic"
+msgstr "Árabe"
+
+msgid "Chinese"
+msgstr "Chino"
+
+msgid "Japanese"
+msgstr "Japonés"
+
+msgid "Korean"
+msgstr "Coreano"
+
+msgid "Hindi"
+msgstr "Hindi"
+
+msgid "Catalan"
+msgstr "Catalán"
+
+msgid "Galician"
+msgstr "Gallego"
+
+msgid "Basque"
+msgstr "Euskera"
+
+msgid "Swedish"
+msgstr "Sueco"
+
+msgid "Norwegian"
+msgstr "Noruego"
+
+msgid "Danish"
+msgstr "Danés"
+
+msgid "Finnish"
+msgstr "Finés"
+
+msgid "Czech"
+msgstr "Checo"
+
+msgid "Greek"
+msgstr "Griego"
+
+msgid "Romanian"
+msgstr "Rumano"
+
+msgid "Hungarian"
+msgstr "Húngaro"
+
+msgid "Hebrew"
+msgstr "Hebreo"
+
+msgid "Indonesian"
+msgstr "Indonesio"
+
+msgid "Vietnamese"
+msgstr "Vietnamita"
+
+msgid "Thai"
+msgstr "Tailandés"

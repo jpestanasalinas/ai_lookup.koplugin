@@ -178,6 +178,16 @@ proveedor correspondiente.
 - Este plugin envía tu selección y su contexto a un servicio externo. Tenlo en
   cuenta si lees contenido sensible.
 
+## Traducciones
+
+La interfaz sigue el idioma de KOReader. El texto base está en inglés y hay
+traducción al español (`l10n/es.po`); en los demás idiomas se muestra en inglés,
+salvo los textos que KOReader ya traduce.
+
+Para añadir un idioma, copia `l10n/es.po` con el código que usa KOReader (p. ej.
+`fr.po` o `pt_BR.po`) y traduce cada `msgstr`, sin cambiar los marcadores `%1` y
+`%2`. No hace falta compilar el archivo.
+
 ## Estructura
 
 ```
@@ -190,6 +200,8 @@ ai_lookup.koplugin/
 ├── dictentry.lua              # entrada de diccionario: lectura y composición
 ├── dictview.lua               # ventana de la entrada de diccionario
 ├── updater.lua                # actualización desde el dispositivo
+├── ai_lookup_i18n.lua         # carga de las traducciones
+├── l10n/                      # traducciones de la interfaz (es.po)
 ├── configuration.lua.sample   # configuración opcional (copiar a configuration.lua)
 └── README.md
 ```

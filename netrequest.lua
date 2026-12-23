@@ -9,7 +9,7 @@ local https = require("ssl.https")
 local ltn12 = require("ltn12")
 local socket = require("socket")
 local socketutil = require("socketutil")
-local _ = require("gettext")
+local _ = require("ai_lookup_i18n")
 
 local NetRequest = {}
 

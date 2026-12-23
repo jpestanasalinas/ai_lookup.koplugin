@@ -2,7 +2,7 @@
 apierror.lua — mensajes comprensibles para las respuestas de error de la API.
 --]]
 
-local _ = require("gettext")
+local _ = require("ai_lookup_i18n")
 local T = require("ffi/util").template
 
 local MAX_DETAIL_BYTES = 600
