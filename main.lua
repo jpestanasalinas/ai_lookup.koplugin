@@ -15,6 +15,7 @@ menu para usar Gemini, OpenRouter u otro proveedor compatible.
 --]]
 
 local AnswerCache = require("answercache")
+local ApiError = require("apierror")
 local ConfirmBox = require("ui/widget/confirmbox")
 local DataStorage = require("datastorage")
 local Device = require("device")
@@ -546,19 +547,17 @@ function AILookup:queryModel(config, prompt)
     end
     if code ~= 200 then
         local body = table.concat(sink)
-        if #body > 600 then
-            body = body:sub(1, 600) .. "…"
-        end
+        logger.warn("AI Lookup HTTP error:", tostring(code), body:sub(1, 600))
         -- socketutil.describe_error no existe en todas las versiones de KOReader.
         local reason
         if socketutil.describe_error then
             reason = socketutil.describe_error(code, REQUEST_BLOCK_TIMEOUT, REQUEST_TOTAL_TIMEOUT)
         end
-        local detail = body ~= "" and body or (reason or tostring(status or ""))
-        logger.warn("AI Lookup HTTP error:", tostring(code), body)
         return {
             ok = false,
-            error = T(_("The server returned HTTP %1.\n%2"), tostring(code), detail),
+            error = ApiError.describe(code, headers, body, function(text)
+                return json.decode(text, json.decode.simple)
+            end, reason or tostring(status or "")),
         }
     end
 
@@ -1060,11 +1059,13 @@ function AILookup:fetchModels(config)
     end
     if code ~= 200 then
         local body = table.concat(sink)
-        if #body > 600 then
-            body = body:sub(1, 600) .. "…"
-        end
-        logger.warn("AI Lookup models HTTP error:", tostring(code), body)
-        return { ok = false, error = T(_("The server returned HTTP %1.\n%2"), tostring(code), body) }
+        logger.warn("AI Lookup models HTTP error:", tostring(code), body:sub(1, 600))
+        return {
+            ok = false,
+            error = ApiError.describe(code, headers, body, function(text)
+                return json.decode(text, json.decode.simple)
+            end, tostring(status or "")),
+        }
     end
 
     local content = table.concat(sink)
