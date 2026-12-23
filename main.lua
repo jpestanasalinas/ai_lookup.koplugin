@@ -14,6 +14,7 @@ menu para usar Gemini, OpenRouter u otro proveedor compatible.
 @module koplugin.ai_lookup
 --]]
 
+local AnswerCache = require("answercache")
 local ConfirmBox = require("ui/widget/confirmbox")
 local DataStorage = require("datastorage")
 local Device = require("device")
@@ -31,6 +32,7 @@ local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local http = require("socket.http")
 local https = require("ssl.https")
+local md5 = require("ffi/sha2").md5
 local json = require("json")
 local lfs = require("libs/libkoreader-lfs")
 local ltn12 = require("ltn12")
@@ -316,6 +318,8 @@ end
 
 function AILookup:init()
     self.settings = LuaSettings:open(DataStorage:getSettingsDir() .. "/ai_lookup.lua")
+    self.cache = AnswerCache.new(
+        LuaSettings:open(DataStorage:getSettingsDir() .. "/ai_lookup_cache.lua"), md5)
 
     -- Boton en el menu que aparece al seleccionar texto.
     if self.ui and self.ui.highlight then
@@ -591,15 +595,6 @@ function AILookup:lookup(reader_highlight)
     end
 
     local config = self:getConfig()
-    if not config.api_key or config.api_key == "" then
-        local _values, config_error = self:getConfigFileDefaults()
-        UIManager:show(InfoMessage:new{
-            text = config_error
-                or _("No API key configured yet.\nOpen the menu: Search → AI Lookup settings."),
-        })
-        return
-    end
-
     local selection = util.cleanupSelectedText(selected.text)
     local before, after = reader_highlight:getSelectedWordContext(config.context_words)
     local prompt = self:buildUserPrompt(config, selection, before, after)
@@ -610,6 +605,29 @@ function AILookup:lookup(reader_highlight)
         system_prompt = config.answer_style == "explanation"
             and EXPLANATION_SYSTEM_PROMPT or DictEntry.SYSTEM_PROMPT,
     }
+    -- Los prompts incluyen la seleccion, el contexto, el libro, el idioma y el
+    -- estilo. La ruta distingue ademas los libros sin titulo.
+    local book = self:getBookDescription()
+    if book == "" then
+        book = self.ui.document and self.ui.document.file or ""
+    end
+    local cache_key = self.cache:key(request_config.endpoint, request_config.model,
+        request_config.system_prompt, prompt, book)
+
+    local query
+    local function parseEntry(text)
+        if config.answer_style ~= "explanation" then
+            return DictEntry.parse(text, json.decode)
+        end
+    end
+
+    local function show(entry, text, refresh_callback)
+        if entry then
+            self:showEntry(entry, config, refresh_callback)
+        else
+            self:showResult(selection, text, refresh_callback)
+        end
+    end
 
     local function finish(result)
         if not result or not result.ok then
@@ -618,13 +636,13 @@ function AILookup:lookup(reader_highlight)
             })
             return
         end
-        local entry = config.answer_style ~= "explanation"
-            and DictEntry.parse(result.text, json.decode)
-        if entry then
-            self:showEntry(entry, config)
-        else
-            self:showResult(selection, result.text)
+        local entry = parseEntry(result.text)
+        -- Una entrada de diccionario que no se puede leer no se guarda: asi la
+        -- siguiente consulta vuelve a intentarlo.
+        if entry or config.answer_style == "explanation" then
+            self.cache:put(cache_key, result.text)
         end
+        show(entry, result.text)
     end
 
     -- La consulta se hace siempre en un subproceso (Trapper). Es importante
@@ -659,10 +677,28 @@ function AILookup:lookup(reader_highlight)
         end)
     end
 
-    if NetworkMgr:willRerunWhenOnline(run) then
+    query = function()
+        if not config.api_key or config.api_key == "" then
+            local _values, config_error = self:getConfigFileDefaults()
+            UIManager:show(InfoMessage:new{
+                text = config_error
+                    or _("No API key configured yet.\nOpen the menu: Search → AI Lookup settings."),
+            })
+            return
+        end
+        if NetworkMgr:willRerunWhenOnline(run) then
+            return
+        end
+        run()
+    end
+
+    -- Una respuesta guardada se muestra sin red ni API key.
+    local cached = self.cache:get(cache_key)
+    if cached then
+        show(parseEntry(cached), cached, query)
         return
     end
-    run()
+    query()
 end
 
 local function copy_to_clipboard(text)
@@ -672,7 +708,8 @@ end
 
 -- Muestra una entrada de diccionario: en la ventana propia o, con el formato de
 -- texto plano, en el visor de texto.
-function AILookup:showEntry(entry, config)
+-- refresh_callback solo llega con las respuestas guardadas.
+function AILookup:showEntry(entry, config, refresh_callback)
     local plain = DictEntry.toPlain(entry, config.language)
     local copy_callback
     if Device:hasClipboard() then
@@ -681,26 +718,44 @@ function AILookup:showEntry(entry, config)
         end
     end
 
+    local title = refresh_callback and _("AI Lookup (saved)") or _("AI Lookup")
     if config.output_format == "plain" then
-        UIManager:show(TextViewer:new{
-            title = _("AI Lookup"),
-            text = plain,
-            add_default_buttons = true,
-            buttons_table = copy_callback
-                and { { { text = _("Copy"), callback = copy_callback } } } or nil,
-        })
+        self:showTextViewer({ title = title, text = plain }, copy_callback, refresh_callback)
         return
     end
 
     UIManager:show(DictView:new{
-        title = _("AI Lookup"),
+        title = title,
         html_body = DictEntry.toHtml(entry, config.language),
         css = DictEntry.CSS,
         copy_callback = copy_callback,
+        refresh_callback = refresh_callback,
     })
 end
 
-function AILookup:showResult(selection, text)
+-- Muestra el visor de texto con los botones "Copy" y "Ask again" que procedan.
+function AILookup:showTextViewer(options, copy_callback, refresh_callback)
+    local viewer
+    local row = {}
+    if copy_callback then
+        row[#row + 1] = { text = _("Copy"), callback = copy_callback }
+    end
+    if refresh_callback then
+        row[#row + 1] = {
+            text = _("Ask again"),
+            callback = function()
+                UIManager:close(viewer)
+                refresh_callback()
+            end,
+        }
+    end
+    options.add_default_buttons = true
+    options.buttons_table = #row > 0 and { row } or nil
+    viewer = TextViewer:new(options)
+    UIManager:show(viewer)
+end
+
+function AILookup:showResult(selection, text, refresh_callback)
     local output_format = self:getConfig().output_format
     local plain = markdown_to_plain(text)
     if #plain > MAX_ANSWER_CHARS then
@@ -716,26 +771,20 @@ function AILookup:showResult(selection, text)
         text_format = "html"
     end
 
-    local buttons_table = nil
+    local copy_callback
     if Device:hasClipboard() then
-        buttons_table = { {
-            {
-                text = _("Copy"),
-                callback = function()
-                    copy_to_clipboard(plain)
-                end,
-            },
-        } }
+        copy_callback = function()
+            copy_to_clipboard(plain)
+        end
     end
 
-    UIManager:show(TextViewer:new{
-        title = _("AI Lookup") .. ": " .. capitalize_first(selection),
+    local title = refresh_callback and _("AI Lookup (saved)") or _("AI Lookup")
+    self:showTextViewer({
+        title = title .. ": " .. capitalize_first(selection),
         title_multilines = true,
         text = display_text,
         text_format = text_format,
-        add_default_buttons = true,
-        buttons_table = buttons_table,
-    })
+    }, copy_callback, refresh_callback)
 end
 
 --==========================================================================
@@ -840,6 +889,18 @@ function AILookup:addToMainMenu(menu_items)
                 callback = function(touchmenu_instance)
                     self:editContextWords(touchmenu_instance)
                 end,
+            },
+            {
+                text_func = function()
+                    return T(_("Clear saved answers (%1)"), self.cache:count())
+                end,
+                enabled_func = function()
+                    return self.cache:count() > 0
+                end,
+                keep_menu_open = true,
+                callback = function(touchmenu_instance)
+                    self:confirmClearCache(touchmenu_instance)
+                end,
                 separator = true,
             },
             {
@@ -873,6 +934,19 @@ function AILookup:addToMainMenu(menu_items)
             },
         },
     }
+end
+
+function AILookup:confirmClearCache(touchmenu_instance)
+    UIManager:show(ConfirmBox:new{
+        text = _("Delete all saved answers?"),
+        ok_text = _("Delete"),
+        ok_callback = function()
+            self.cache:clear()
+            if touchmenu_instance then
+                touchmenu_instance:updateItems()
+            end
+        end,
+    })
 end
 
 function AILookup:confirmRestoreDefaults(touchmenu_instance)

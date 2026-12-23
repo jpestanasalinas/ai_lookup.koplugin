@@ -119,6 +119,18 @@ El tamaño de letra es el que tengas en los diccionarios de KOReader. Con
 de texto. Si el modelo no devuelve la entrada en el formato esperado, se muestra
 su respuesta tal cual. El botón **Copy** copia el texto sin marcas de formato.
 
+## Respuestas guardadas
+
+Cada respuesta correcta se guarda en el dispositivo. Si repites una consulta con
+la misma selección, contexto, libro, modelo, endpoint, idioma y estilo, se
+muestra al momento, sin conexión ni gasto de cuota, con el título
+**AI Lookup (saved)**. El botón **Ask again** repite la consulta y sustituye la
+respuesta guardada.
+
+Se conservan las 100 respuestas más recientes, en
+`settings/ai_lookup_cache.lua`. Para borrarlas, usa **AI Lookup settings →
+Clear saved answers**.
+
 ## Actualización desde el propio dispositivo
 
 El plugin puede actualizarse solo, sin conectar el dispositivo al ordenador:
@@ -170,6 +182,7 @@ proveedor correspondiente.
 ai_lookup.koplugin/
 ├── _meta.lua                  # metadatos del plugin
 ├── main.lua                   # lógica del plugin
+├── answercache.lua            # respuestas guardadas
 ├── dictentry.lua              # entrada de diccionario: lectura y composición
 ├── dictview.lua               # ventana de la entrada de diccionario
 ├── updater.lua                # actualización desde el dispositivo
