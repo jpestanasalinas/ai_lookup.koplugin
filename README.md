@@ -85,22 +85,27 @@ tienen prioridad sobre este archivo.
 
 ### Estilo de diccionario
 
-Con el estilo `Dictionary` (por defecto) la respuesta se muestra como una
-entrada de diccionario, con el término y las etiquetas en **negrita**, el
-ejemplo en *cursiva* y las listas con viñetas, todo renderizado de forma nativa
-por KOReader (no verás asteriscos sueltos):
+Con el estilo `Dictionary` (por defecto) la respuesta se muestra en una ventana
+propia, compuesta como la entrada de un diccionario impreso: lema, etimología,
+acepciones numeradas (máximo 3) con su categoría y un ejemplo en *cursiva*,
+sinónimos, antónimos y, al final, el sentido en el pasaje que estás leyendo:
 
 ```
-**palabra**
-- Definición: ...
-- Categoría gramatical: sustantivo femenino
-- Etimología / Origen: ...
-- Ejemplo: "..."
-- Sinónimos: ...
-- Sentido en este contexto: ...
+efímero, ra
+Del gr. ephḗmeros 'de un día'.
+
+1. adj. Pasajero, de corta duración. «La fama es efímera»
+2. adj. Que dura un solo día. «Una flor efímera»
+Sin. fugaz, breve.
+Ant. duradero.
+
+◆ En este pasaje (acep. 1): ...
 ```
 
-El botón **Copy** copia el texto ya limpio, sin marcas de formato.
+El tamaño de letra es el que tengas en los diccionarios de KOReader. Con
+`Output format: Plain text` la misma entrada se muestra sin formato en el visor
+de texto. Si el modelo no devuelve la entrada en el formato esperado, se muestra
+su respuesta tal cual. El botón **Copy** copia el texto sin marcas de formato.
 
 ## Actualización desde el propio dispositivo
 
@@ -150,6 +155,8 @@ proveedor correspondiente.
 ai_lookup.koplugin/
 ├── _meta.lua                  # metadatos del plugin
 ├── main.lua                   # lógica del plugin
+├── dictentry.lua              # entrada de diccionario: lectura y composición
+├── dictview.lua               # ventana de la entrada de diccionario
 ├── updater.lua                # actualización desde el dispositivo
 ├── configuration.lua.sample   # configuración opcional (copiar a configuration.lua)
 └── README.md
