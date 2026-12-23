@@ -157,15 +157,21 @@ manual: nunca se conecta a internet por su cuenta.
 
 - **Google Gemini** (nivel gratuito):
   - endpoint: `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`
-  - modelo: `gemini-2.0-flash`
+  - modelo: `gemini-3.8-flash`
   - API key gratis en <https://aistudio.google.com/apikey>
+  - [lista oficial de modelos](https://ai.google.dev/gemini-api/docs/models)
 - **OpenRouter** (modelos `:free`):
   - endpoint: `https://openrouter.ai/api/v1/chat/completions`
-  - modelo: uno que termine en `:free`, p. ej. `deepseek/deepseek-chat-v3-0324:free`
+  - modelo: uno que termine en `:free`, p. ej. `google/gemma-4-31b-it:free`
   - API key en <https://openrouter.ai/keys>
+  - [lista oficial de modelos gratuitos](https://openrouter.ai/models?max_price=0)
 
 Cambia el endpoint y el modelo en **AI Lookup settings**, y usa la API key del
 proveedor correspondiente.
+
+Los proveedores retiran modelos con el tiempo. Si un ejemplo deja de funcionar,
+usa **Choose model from available list**, que consulta los modelos disponibles
+para tu API key, o revisa la lista oficial del proveedor.
 
 ## Notas
 
