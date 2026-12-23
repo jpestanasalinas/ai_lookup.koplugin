@@ -218,6 +218,15 @@ local function utf8_tail(s, max_bytes)
     return s:sub(first)
 end
 
+-- Quita los espacios y saltos de linea de los extremos, habituales al pegar un
+-- valor. Lo que no es una cadena se devuelve tal cual.
+local function trim(value)
+    if type(value) ~= "string" then
+        return value
+    end
+    return (value:match("^%s*(.-)%s*$"))
+end
+
 local function collapse_spaces(s)
     return ((s or ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
 end
@@ -308,9 +317,11 @@ end
 function AILookup:getConfig()
     local file_defaults = self:getConfigFileDefaults()
     local function pick(key, default)
-        local value = self.settings:readSetting(key)
+        -- Se limpia tambien al leer: cubre configuration.lua y los ajustes
+        -- que ya se guardaron con espacios.
+        local value = trim(self.settings:readSetting(key))
         if value == nil or value == "" then
-            value = file_defaults[key]
+            value = trim(file_defaults[key])
         end
         if value == nil or value == "" then
             value = default
@@ -808,7 +819,7 @@ function AILookup:editSetting(title, key, touchmenu_instance)
                     text = _("Set"),
                     is_enter_default = true,
                     callback = function()
-                        self.settings:saveSetting(key, dialog:getInputText())
+                        self.settings:saveSetting(key, trim(dialog:getInputText()))
                         self.settings:flush()
                         UIManager:close(dialog)
                         if touchmenu_instance then
