@@ -1,38 +1,72 @@
 # AI Lookup para KOReader
 
-Plugin de KOReader que, al seleccionar una palabra o frase mientras lees,
-consulta a un modelo de IA gratuito su **significado general** y su
-**significado dentro del contexto** (el párrafo donde aparece).
+[![CI](https://github.com/jpestanasalinas/ai_lookup.koplugin/actions/workflows/ci.yml/badge.svg)](https://github.com/jpestanasalinas/ai_lookup.koplugin/actions/workflows/ci.yml)
+[![Última versión](https://img.shields.io/github/v/release/jpestanasalinas/ai_lookup.koplugin?label=versi%C3%B3n)](https://github.com/jpestanasalinas/ai_lookup.koplugin/releases/latest)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
 
-Al seleccionar texto aparece un botón **AI Lookup** en el menú de resaltado y,
-desde KOReader v2026.07, también en la ventana del diccionario.
-Al pulsarlo, el plugin envía a la IA:
+**Selecciona una palabra mientras lees y una IA te explica qué significa, en
+general y en ese pasaje concreto.** Gratis, en Kindle, Kobo, PocketBook y Android.
 
-- la palabra o frase seleccionada,
-- las palabras que la rodean (`Context words`, por defecto 40 antes y 40 después),
-- el título y autor del libro (si el EPUB los incluye),
-- el idioma en el que quieres la respuesta.
+<p align="center">
+  <img src="docs/img/seleccion.svg" alt="Menú de resaltado con el botón AI Lookup" width="32%">
+  <img src="docs/img/respuesta.svg" alt="Respuesta en forma de entrada de diccionario" width="32%">
+  <img src="docs/img/ajustes.svg" alt="Menú de ajustes de AI Lookup" width="32%">
+</p>
+<p align="center"><em>Selecciona · Lee la respuesta · Ajusta a tu gusto (ilustraciones, no capturas reales)</em></p>
 
-Y muestra la respuesta en un visor desplazable.
-
-Usa por defecto **Groq**, que es gratuito, no pide tarjeta y solo necesita pegar
-una API key. También sirve cualquier proveedor con API compatible con OpenAI
-(Gemini, OpenRouter, etc.), cambiando el endpoint y el modelo.
+[Instalación](#instalación) · [Uso](#uso) · [Ajustes](#ajustes) ·
+[Actualizar](#actualización-desde-el-propio-dispositivo) ·
+[Problemas frecuentes](#problemas-frecuentes)
 
 ## Instalación
 
-Como en cualquier otro plugin de KOReader: deja la carpeta `ai_lookup.koplugin`
-dentro de la carpeta `plugins` de KOReader (la que está junto a `reader.lua`).
-Después reinicia KOReader y, si hace falta, actívalo en
+> Los nombres de menús y botones son los de KOReader en español; en otros
+> idiomas aparecen en inglés.
+
+Necesitas KOReader ya instalado y conexión wifi. Son tres pasos.
+
+### 1. Descarga el plugin
+
+Descarga **Source code (zip)** de la
+[última versión](https://github.com/jpestanasalinas/ai_lookup.koplugin/releases/latest),
+descomprímelo y **renombra la carpeta** a `ai_lookup.koplugin` (viene con el
+número de versión en el nombre y así KOReader no la carga).
+
+### 2. Cópialo al dispositivo
+
+Conecta el dispositivo al ordenador y copia la carpeta dentro de `plugins`:
+
+| Dispositivo | Carpeta de destino |
+| --- | --- |
+| Kindle | `koreader/plugins/` |
+| Kobo | `.adds/koreader/plugins/` (carpeta oculta) |
+| PocketBook | `applications/koreader/plugins/` |
+| Android | `koreader/plugins/` en el almacenamiento interno |
+
+Debe quedar así:
+
+```
+koreader/plugins/ai_lookup.koplugin/main.lua
+```
+
+Expulsa el dispositivo y **reinicia KOReader**.
+
+### 3. Pon tu API key gratuita
+
+1. Crea una cuenta en <https://console.groq.com> (no pide tarjeta) y genera una
+   clave en <https://console.groq.com/keys>.
+2. En KOReader abre **Buscar → Ajustes de AI Lookup → Introducir la API key** y pégala.
+
+Listo. Si no ves el menú, activa el plugin en
 **Herramientas → Gestión de complementos**.
 
-La ruta debe quedar así:
+> [!TIP]
+> Teclear la clave en un e-reader es incómodo: puedes copiar
+> `configuration.lua.sample` como `configuration.lua`, pegar ahí la clave desde el
+> ordenador y reiniciar KOReader.
 
-```
-.../koreader/plugins/ai_lookup.koplugin/main.lua
-```
-
-### Con git (recomendado)
+<details>
+<summary>Instalación con git (para desarrolladores)</summary>
 
 Desde la carpeta `plugins` de KOReader:
 
@@ -40,47 +74,9 @@ Desde la carpeta `plugins` de KOReader:
 git clone https://github.com/jpestanasalinas/ai_lookup.koplugin.git
 ```
 
-### Con ZIP
+En este caso se actualiza con `git pull`.
 
-Descarga el ZIP del repositorio y extrae la carpeta `ai_lookup.koplugin` en
-`plugins/`.
-
-## Configuración (la forma más simple)
-
-1. Crea una cuenta gratuita en <https://console.groq.com> y genera una API key
-   en <https://console.groq.com/keys>.
-2. En KOReader, abre el menú **Buscar → AI Lookup settings** y pulsa
-   **Set API key** para pegarla.
-3. Listo. Mantén los valores por defecto de modelo y endpoint.
-
-Opcionalmente, desde el mismo menú puedes cambiar:
-
-- **Model**: por defecto `openai/gpt-oss-120b` (Groq retiró
-  `llama-3.3-70b-versatile` el 2026-08-16). Desde este menú puedes **elegir
-  entre los modelos disponibles para tu API key** (se consultan al proveedor) o
-  escribirlo manualmente.
-- **API endpoint**: por defecto el de Groq.
-- **Answer language**: por defecto, el idioma de la interfaz de KOReader (o
-  `English` si no está en la lista). Puedes elegir otro de una lista de idiomas
-  comunes o escribirlo manualmente; el que guardes se mantiene aunque cambies el
-  idioma de KOReader.
-- **Answer style**: `Dictionary` (por defecto) pide la respuesta con forma de
-  entrada de diccionario; `Explanation` recupera el estilo anterior (una
-  explicación general y otra del contexto). Pulsa el botón para alternar.
-- **Output format**: `Formatted` (por defecto) muestra negritas, cursiva y
-  listas renderizadas; `Plain text` muestra texto sin formato. Útil si tu
-  dispositivo muestra etiquetas HTML en crudo (p. ej. algunos Kindle).
-- **Context words**: cuántas palabras de contexto se envían (por defecto 40).
-
-### Alternativa: archivo de configuración
-
-Si prefieres un archivo, renombra `configuration.lua.sample` a
-`configuration.lua` y rellena los valores. Los ajustes guardados desde el menú
-tienen prioridad sobre este archivo.
-
-El archivo se lee una vez al iniciar KOReader: reinícialo después de editarlo.
-Si tiene errores, el plugin lo avisa indicando la línea (nunca muestra su
-contenido) y lo ignora.
+</details>
 
 ## Uso
 
@@ -89,11 +85,11 @@ contenido) y lo ignora.
    en su ventana.
 3. Para una frase, arrastra sobre ella y pulsa **AI Lookup** en el menú de
    resaltado. Ese menú también sale con una sola palabra si arrastras un poco.
-4. Espera unos segundos: verás la respuesta. Puedes copiarla con **Copy**.
+4. Espera unos segundos: verás la respuesta. Puedes copiarla con **Copiar**.
 
-Con **Save as note** se resalta la selección y la respuesta se guarda, en texto
+Con **Guardar como nota** se resalta la selección y la respuesta se guarda, en texto
 plano, como nota de ese resaltado. Si el resaltado ya tiene una nota, puedes
-añadir la respuesta al final (**Append**), sustituirla (**Replace**) o cancelar.
+añadir la respuesta al final (**Añadir**), sustituirla (**Reemplazar**) o cancelar.
 
 El botón de la ventana del diccionario requiere KOReader v2026.07 o posterior;
 en versiones anteriores usa el menú de resaltado. Solo aparece cuando la palabra
@@ -103,7 +99,7 @@ palabra de una definición.
 
 ### Estilo de diccionario
 
-Con el estilo `Dictionary` (por defecto) la respuesta se muestra en una ventana
+Con el estilo `Diccionario` (por defecto) la respuesta se muestra en una ventana
 propia, compuesta como la entrada de un diccionario impreso: lema, etimología,
 acepciones numeradas (máximo 3) con su categoría y un ejemplo en *cursiva*,
 sinónimos, antónimos y, al final, el sentido en el pasaje que estás leyendo:
@@ -121,28 +117,66 @@ Ant. duradero.
 ```
 
 El tamaño de letra es el que tengas en los diccionarios de KOReader. Con
-`Output format: Plain text` la misma entrada se muestra sin formato en el visor
+`Formato de salida: Texto sin formato` la misma entrada se muestra sin formato en el visor
 de texto. Si el modelo no devuelve la entrada en el formato esperado, se muestra
-su respuesta tal cual. El botón **Copy** copia el texto sin marcas de formato.
+su respuesta tal cual. El botón **Copiar** copia el texto sin marcas de formato.
+
+## Ajustes
+
+Desde **Buscar → Ajustes de AI Lookup** puedes cambiar:
+
+- **Modelo**: por defecto `openai/gpt-oss-120b` (Groq retiró
+  `llama-3.3-70b-versatile` el 2026-08-16). Desde este menú puedes **elegir
+  entre los modelos disponibles para tu API key** (se consultan al proveedor) o
+  escribirlo manualmente.
+- **Endpoint de la API**: por defecto el de Groq.
+- **Idioma de la respuesta**: por defecto, el idioma de la interfaz de KOReader (o
+  `English` si no está en la lista). Puedes elegir otro de una lista de idiomas
+  comunes o escribirlo manualmente; el que guardes se mantiene aunque cambies el
+  idioma de KOReader.
+- **Estilo de la respuesta**: `Diccionario` (por defecto) pide la respuesta con forma de
+  entrada de diccionario; `Explicación` recupera el estilo anterior (una
+  explicación general y otra del contexto). Pulsa el botón para alternar.
+- **Formato de salida**: `Con formato` (por defecto) muestra negritas, cursiva y
+  listas renderizadas; `Texto sin formato` muestra texto sin formato. Útil si tu
+  dispositivo muestra etiquetas HTML en crudo (p. ej. algunos Kindle).
+- **Palabras de contexto**: cuántas palabras de contexto se envían (por defecto 40).
+
+### Archivo de configuración
+
+Si prefieres un archivo, renombra `configuration.lua.sample` a
+`configuration.lua` y rellena los valores. Los ajustes guardados desde el menú
+tienen prioridad sobre este archivo.
+
+El archivo se lee una vez al iniciar KOReader: reinícialo después de editarlo.
+Si tiene errores, el plugin lo avisa indicando la línea (nunca muestra su
+contenido) y lo ignora.
+
+## Qué se envía
+
+- la palabra o frase seleccionada,
+- las palabras que la rodean (`Palabras de contexto`, por defecto 40 antes y 40 después),
+- el título y autor del libro (si el EPUB los incluye),
+- el idioma en el que quieres la respuesta.
 
 ## Respuestas guardadas
 
 Cada respuesta correcta se guarda en el dispositivo. Si repites una consulta con
 la misma selección, contexto, libro, modelo, endpoint, idioma y estilo, se
 muestra al momento, sin conexión ni gasto de cuota, con el título
-**AI Lookup (saved)**. El botón **Ask again** repite la consulta y sustituye la
+**AI Lookup (guardada)**. El botón **Consultar de nuevo** repite la consulta y sustituye la
 respuesta guardada.
 
 Se conservan las 100 respuestas más recientes, en
-`settings/ai_lookup_cache.lua`. Para borrarlas, usa **AI Lookup settings →
-Clear saved answers**.
+`settings/ai_lookup_cache.lua`. Para borrarlas, usa **Ajustes de AI Lookup →
+Borrar las respuestas guardadas**.
 
 ## Actualización desde el propio dispositivo
 
 El plugin puede actualizarse solo, sin conectar el dispositivo al ordenador:
 
-1. Abre **Buscar → AI Lookup settings → Check for updates (v…)**.
-2. Si hay una versión nueva, confirma **Update**. Se descarga e instala sola.
+1. Abre **Buscar → Ajustes de AI Lookup → Buscar actualizaciones (v…)**.
+2. Si hay una versión nueva, confirma **Actualizar**. Se descarga e instala sola.
 3. Reinicia KOReader cuando te lo pida.
 
 La versión instalada es la que aparece en el propio menú. La comprobación es
@@ -170,18 +204,28 @@ manual: nunca se conecta a internet por su cuenta.
   - API key en <https://openrouter.ai/keys>
   - [lista oficial de modelos gratuitos](https://openrouter.ai/models?max_price=0)
 
-Cambia el endpoint y el modelo en **AI Lookup settings**, y usa la API key del
+Cambia el endpoint y el modelo en **Ajustes de AI Lookup**, y usa la API key del
 proveedor correspondiente.
 
 Los proveedores retiran modelos con el tiempo. Si un ejemplo deja de funcionar,
-usa **Choose model from available list**, que consulta los modelos disponibles
+usa **Elegir un modelo de la lista**, que consulta los modelos disponibles
 para tu API key, o revisa la lista oficial del proveedor.
+
+## Problemas frecuentes
+
+| Problema | Solución |
+| --- | --- |
+| No aparece **AI Lookup** en el menú | Comprueba que la carpeta se llama exactamente `ai_lookup.koplugin`, reinicia KOReader y mira **Gestión de complementos**. |
+| Aviso de que no hay API key | Añade la clave en **Buscar → Ajustes de AI Lookup → Introducir la API key**. |
+| El modelo ya no existe | Usa **Elegir un modelo de la lista**. |
+| Se ven etiquetas HTML en la respuesta | Cambia **Formato de salida** a `Texto sin formato`. |
+| No sale el botón en el diccionario | Requiere KOReader v2026.07; usa el menú de resaltado. |
 
 ## Notas
 
 - La respuesta se obtiene en segundo plano (en un subproceso), así que la
   interfaz sigue respondiendo y puedes cancelar la consulta tocando la pantalla
-  mientras aparece «Consulting the AI…».
+  mientras aparece «Consultando a la IA…».
 - Compatible con Kindle, Kobo, PocketBook y Android.
 - La API key se guarda en el dispositivo, en `settings/ai_lookup.lua`.
   No la compartas.
@@ -228,6 +272,7 @@ ai_lookup.koplugin/
 ├── ai_lookup_notesave.lua    # guardar la respuesta como nota
 ├── ai_lookup_updater.lua     # actualización desde el dispositivo
 ├── ai_lookup_i18n.lua        # carga de las traducciones
+├── docs/img/                 # ilustraciones del README
 ├── l10n/                     # traducciones de la interfaz (es.po)
 ├── spec/                     # pruebas
 ├── configuration.lua.sample  # configuración opcional (copiar a configuration.lua)
