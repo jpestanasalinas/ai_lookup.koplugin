@@ -25,20 +25,17 @@ local InfoMessage = require("ui/widget/infomessage")
 local InputDialog = require("ui/widget/inputdialog")
 local KeyValuePage = require("ui/widget/keyvaluepage")
 local LuaSettings = require("luasettings")
+local NetRequest = require("netrequest")
 local NetworkMgr = require("ui/network/manager")
 local SpinWidget = require("ui/widget/spinwidget")
 local TextViewer = require("ui/widget/textviewer")
 local Trapper = require("ui/trapper")
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
-local http = require("socket.http")
-local https = require("ssl.https")
 local md5 = require("ffi/sha2").md5
 local json = require("json")
 local lfs = require("libs/libkoreader-lfs")
-local ltn12 = require("ltn12")
 local logger = require("logger")
-local socket = require("socket")
 local socketutil = require("socketutil")
 local util = require("util")
 local Updater = require("updater")
@@ -518,9 +515,7 @@ function AILookup:queryModel(config, prompt)
         return { ok = false, error = _("Could not encode the request.") }
     end
 
-    local sink = {}
-    socketutil:set_timeout(REQUEST_BLOCK_TIMEOUT, REQUEST_TOTAL_TIMEOUT)
-    local request = {
+    local response, request_error = NetRequest.send{
         url = config.endpoint,
         method = "POST",
         headers = {
@@ -528,25 +523,16 @@ function AILookup:queryModel(config, prompt)
             ["Content-Length"] = tostring(#encoded),
             ["Authorization"] = "Bearer " .. config.api_key,
         },
-        source = ltn12.source.string(encoded),
-        sink = socketutil.table_sink(sink),
+        body = encoded,
+        block_timeout = REQUEST_BLOCK_TIMEOUT,
+        total_timeout = REQUEST_TOTAL_TIMEOUT,
     }
-
-    local client = config.endpoint:lower():sub(1, 7) == "http://" and http.request or https.request
-
-    local ok_request, code, headers, status = pcall(function()
-        return socket.skip(1, client(request))
-    end)
-    socketutil:reset_timeout()
-
-    if not ok_request then
-        return { ok = false, error = tostring(code) }
+    if not response then
+        return { ok = false, error = request_error }
     end
-    if headers == nil then
-        return { ok = false, error = tostring(status or code or _("network unreachable")) }
-    end
+    local code, headers, status = response.code, response.headers, response.status
     if code ~= 200 then
-        local body = table.concat(sink)
+        local body = response.body
         logger.warn("AI Lookup HTTP error:", tostring(code), body:sub(1, 600))
         -- socketutil.describe_error no existe en todas las versiones de KOReader.
         local reason
@@ -561,8 +547,7 @@ function AILookup:queryModel(config, prompt)
         }
     end
 
-    local content = table.concat(sink)
-    local ok_decode, decoded = pcall(json.decode, content, json.decode.simple)
+    local ok_decode, decoded = pcall(json.decode, response.body, json.decode.simple)
     if not ok_decode or type(decoded) ~= "table" then
         return { ok = false, error = _("The response is not valid JSON.") }
     end
@@ -1035,30 +1020,19 @@ function AILookup:getModelsUrl(endpoint)
 end
 
 function AILookup:fetchModels(config)
-    local url = self:getModelsUrl(config.endpoint)
-    local sink = {}
-    socketutil:set_timeout(REQUEST_BLOCK_TIMEOUT, REQUEST_TOTAL_TIMEOUT)
-    local request = {
-        url = url,
+    local response, request_error = NetRequest.send{
+        url = self:getModelsUrl(config.endpoint),
         method = "GET",
         headers = { ["Authorization"] = "Bearer " .. config.api_key },
-        sink = socketutil.table_sink(sink),
+        block_timeout = REQUEST_BLOCK_TIMEOUT,
+        total_timeout = REQUEST_TOTAL_TIMEOUT,
     }
-    local client = url:lower():sub(1, 7) == "http://" and http.request or https.request
-
-    local ok_request, code, headers, status = pcall(function()
-        return socket.skip(1, client(request))
-    end)
-    socketutil:reset_timeout()
-
-    if not ok_request then
-        return { ok = false, error = tostring(code) }
+    if not response then
+        return { ok = false, error = request_error }
     end
-    if headers == nil then
-        return { ok = false, error = tostring(status or code or _("network unreachable")) }
-    end
+    local code, headers, status = response.code, response.headers, response.status
     if code ~= 200 then
-        local body = table.concat(sink)
+        local body = response.body
         logger.warn("AI Lookup models HTTP error:", tostring(code), body:sub(1, 600))
         return {
             ok = false,
@@ -1068,8 +1042,7 @@ function AILookup:fetchModels(config)
         }
     end
 
-    local content = table.concat(sink)
-    local ok_decode, decoded = pcall(json.decode, content, json.decode.simple)
+    local ok_decode, decoded = pcall(json.decode, response.body, json.decode.simple)
     if not ok_decode or type(decoded) ~= "table" or type(decoded.data) ~= "table" then
         return { ok = false, error = _("Could not parse the model list.") }
     end

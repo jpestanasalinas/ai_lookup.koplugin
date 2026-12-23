@@ -12,11 +12,7 @@ provoca el cierre del proceso de render de KOReader.
 
 local Archiver = require("ffi/archiver")
 local logger = require("logger")
-local http = require("socket.http")
-local https = require("ssl.https")
-local ltn12 = require("ltn12")
-local socket = require("socket")
-local socketutil = require("socketutil")
+local NetRequest = require("netrequest")
 local util = require("ffi/util")
 local lfs = require("libs/libkoreader-lfs")
 local _ = require("gettext")
@@ -73,26 +69,21 @@ end
 -- reciente. LuaSocket sigue la redireccion y deja la URL de destino en
 -- headers.location (el cuerpo, que no nos interesa, se descarta).
 function Updater:getLatestTag()
-    local url = self:releasesUrl()
-    socketutil:set_timeout(REQUEST_BLOCK_TIMEOUT, REQUEST_TOTAL_TIMEOUT)
-    local request = {
-        url = url,
+    local response, request_error, raised = NetRequest.send{
+        url = self:releasesUrl(),
         method = "GET",
         headers = { ["User-Agent"] = "ai_lookup.koplugin" },
+        discard_body = true,
+        block_timeout = REQUEST_BLOCK_TIMEOUT,
+        total_timeout = REQUEST_TOTAL_TIMEOUT,
     }
-    local client = url:lower():sub(1, 7) == "http://" and http.request or https.request
-    local ok, code, headers, status = pcall(function()
-        return socket.skip(1, client(request))
-    end)
-    socketutil:reset_timeout()
-
-    if not ok then
-        return nil, T(_("Could not reach GitHub: %1"), tostring(code))
+    if raised then
+        return nil, T(_("Could not reach GitHub: %1"), request_error)
     end
-    if headers == nil then
-        return nil, tostring(status or code or _("network unreachable"))
+    if not response then
+        return nil, request_error
     end
-    local location = headers.location
+    local location = response.headers.location
     if not location or location == "" then
         return nil, _("Could not determine the latest version.")
     end
@@ -110,27 +101,19 @@ function Updater:downloadFile(url, dest_path)
     if not file then
         return { ok = false, error = T(_("Could not create %1: %2"), dest_path, tostring(ferr)) }
     end
-    socketutil:set_timeout(REQUEST_BLOCK_TIMEOUT, REQUEST_TOTAL_TIMEOUT)
-    local request = {
+    local response, request_error = NetRequest.send{
         url = url,
         method = "GET",
         headers = { ["User-Agent"] = "ai_lookup.koplugin" },
-        sink = ltn12.sink.file(file),
+        file = file,
+        block_timeout = REQUEST_BLOCK_TIMEOUT,
+        total_timeout = REQUEST_TOTAL_TIMEOUT,
     }
-    local client = url:lower():sub(1, 7) == "http://" and http.request or https.request
-    local ok, code, headers, status = pcall(function()
-        return socket.skip(1, client(request))
-    end)
-    socketutil:reset_timeout()
-
-    if not ok then
-        return { ok = false, error = tostring(code) }
+    if not response then
+        return { ok = false, error = request_error }
     end
-    if headers == nil then
-        return { ok = false, error = tostring(status or code or _("network unreachable")) }
-    end
-    if code ~= 200 then
-        return { ok = false, error = T(_("The server returned HTTP %1."), tostring(code)) }
+    if response.code ~= 200 then
+        return { ok = false, error = T(_("The server returned HTTP %1."), tostring(response.code)) }
     end
     return { ok = true }
 end

@@ -184,6 +184,7 @@ ai_lookup.koplugin/
 ├── main.lua                   # lógica del plugin
 ├── answercache.lua            # respuestas guardadas
 ├── apierror.lua               # mensajes de error de la API
+├── netrequest.lua             # peticiones HTTP comunes
 ├── dictentry.lua              # entrada de diccionario: lectura y composición
 ├── dictview.lua               # ventana de la entrada de diccionario
 ├── updater.lua                # actualización desde el dispositivo
