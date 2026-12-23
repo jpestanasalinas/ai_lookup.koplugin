@@ -455,24 +455,28 @@ function AILookup:queryModel(config, prompt)
     end
 
     local content = table.concat(sink)
-    local ok_decode, decoded = pcall(json.decode, content)
+    local ok_decode, decoded = pcall(json.decode, content, json.decode.simple)
     if not ok_decode or type(decoded) ~= "table" then
         return { ok = false, error = _("The response is not valid JSON.") }
     end
-    if decoded.error then
-        local message = decoded.error.message or decoded.error
-        return { ok = false, error = _("The API returned an error: ") .. tostring(message) }
+    -- "error" es un objeto o una cadena; otros valores (false, p. ej.) no lo son.
+    local api_error = decoded.error
+    if type(api_error) == "table" or (type(api_error) == "string" and api_error ~= "") then
+        local message = api_error
+        if type(api_error) == "table" then
+            message = type(api_error.message) == "string" and api_error.message or _("unknown error")
+        end
+        return { ok = false, error = _("The API returned an error: ") .. message }
     end
 
-    local answer = decoded.choices
-        and decoded.choices[1]
-        and decoded.choices[1].message
-        and decoded.choices[1].message.content
-    if not answer or answer == "" then
+    local choice = type(decoded.choices) == "table" and decoded.choices[1]
+    local message = type(choice) == "table" and choice.message
+    local answer = type(message) == "table" and message.content
+    if type(answer) ~= "string" or answer == "" then
         return { ok = false, error = _("The model returned an empty answer.") }
     end
 
-    return { ok = true, text = tostring(answer) }
+    return { ok = true, text = answer }
 end
 
 function AILookup:lookup(reader_highlight)
@@ -884,17 +888,16 @@ function AILookup:fetchModels(config)
     end
 
     local content = table.concat(sink)
-    local ok_decode, decoded = pcall(json.decode, content)
+    local ok_decode, decoded = pcall(json.decode, content, json.decode.simple)
     if not ok_decode or type(decoded) ~= "table" or type(decoded.data) ~= "table" then
         return { ok = false, error = _("Could not parse the model list.") }
     end
 
     local ids = {}
     for _, entry in ipairs(decoded.data) do
-        if type(entry) == "table" and entry.id then
-            local id = tostring(entry.id)
-            if is_usable_chat_model(id) then
-                table.insert(ids, id)
+        if type(entry) == "table" and type(entry.id) == "string" then
+            if is_usable_chat_model(entry.id) then
+                table.insert(ids, entry.id)
             end
         end
     end
