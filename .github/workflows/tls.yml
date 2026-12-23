@@ -1,0 +1,31 @@
+name: TLS
+
+# Conexiones reales para comprobar la verificacion de certificados. Va aparte de
+# la CI porque depende de servidores externos.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ai_lookup_netrequest.lua
+      - ai_lookup_tls.lua
+      - spec/tls_live.lua
+      - .github/workflows/tls.yml
+
+permissions:
+  contents: read
+
+jobs:
+  tls:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LuaJIT, LuaSocket and LuaSec
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luajit lua-socket lua-sec
+      - name: Put the CA bundle where KOReader has it
+        run: |
+          mkdir -p data
+          cp /etc/ssl/certs/ca-certificates.crt data/ca-bundle.crt
+      - name: Connect to good and bad servers
+        run: luajit spec/tls_live.lua

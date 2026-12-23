@@ -227,6 +227,7 @@ para tu API key, o revisa la lista oficial del proveedor.
 | El modelo ya no existe | Usa **Elegir un modelo de la lista**. |
 | Se ven etiquetas HTML en la respuesta | Cambia **Formato de salida** a `Texto sin formato`. |
 | No sale el botón en el diccionario | Requiere KOReader v2026.07; usa el menú de resaltado. |
+| «certificate verify failed» | Revisa la fecha y la hora del dispositivo. Si están bien, puede que la red esté interceptando la conexión: prueba con otra. |
 
 ## Notas
 
@@ -234,6 +235,9 @@ para tu API key, o revisa la lista oficial del proveedor.
   interfaz sigue respondiendo y puedes cancelar la consulta tocando la pantalla
   mientras aparece «Consultando a la IA…».
 - Compatible con Kindle, Kobo, PocketBook y Android.
+- Las conexiones HTTPS comprueban el certificado del servidor. Las versiones de
+  KOReader que no lo hacen por sí mismas y no traen archivo de certificados (como
+  v2026.03 y anteriores) no permiten comprobarlo: actualiza KOReader.
 - La API key se guarda en el dispositivo, en `settings/ai_lookup.lua`.
   No la compartas.
 - Este plugin envía tu selección y su contexto a un servicio externo. Tenlo en
@@ -273,6 +277,7 @@ ai_lookup.koplugin/
 ├── ai_lookup_answercache.lua # respuestas guardadas
 ├── ai_lookup_apierror.lua    # mensajes de error de la API
 ├── ai_lookup_netrequest.lua  # peticiones HTTP comunes
+├── ai_lookup_tls.lua         # verificación de certificados
 ├── ai_lookup_textutil.lua    # Markdown y recorte del contexto
 ├── ai_lookup_dictentry.lua   # entrada de diccionario: lectura y composición
 ├── ai_lookup_dictview.lua    # ventana de la entrada de diccionario
