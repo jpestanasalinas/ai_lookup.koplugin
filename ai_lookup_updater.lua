@@ -1,5 +1,5 @@
 --[[--
-updater.lua — actualizacion de AI Lookup desde el propio dispositivo.
+ai_lookup_updater.lua — actualizacion de AI Lookup desde el propio dispositivo.
 
 Comprueba la ultima release en GitHub, descarga el zip del tag correspondiente y
 lo instala de forma atomica sobre la carpeta del plugin, preservando la
@@ -12,7 +12,7 @@ provoca el cierre del proceso de render de KOReader.
 
 local Archiver = require("ffi/archiver")
 local logger = require("logger")
-local NetRequest = require("netrequest")
+local NetRequest = require("ai_lookup_netrequest")
 local util = require("ffi/util")
 local lfs = require("libs/libkoreader-lfs")
 local _ = require("ai_lookup_i18n")

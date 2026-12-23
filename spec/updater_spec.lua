@@ -1,12 +1,5 @@
--- updater.lua carga modulos de KOReader que comparar versiones no usa: se
--- sustituyen por tablas vacias.
-for _, name in ipairs({ "ffi/archiver", "logger", "netrequest", "libs/libkoreader-lfs" }) do
-    package.preload[name] = function() return {} end
-end
-package.preload["ffi/util"] = function() return { template = function(text) return text end } end
-package.preload["ai_lookup_i18n"] = function() return function(text) return text end end
-
-local Updater = require("updater")
+require("koreader_stubs")
+local Updater = require("ai_lookup_updater")
 
 local function compare(a, b)
     return Updater:compareVersions(a, b)

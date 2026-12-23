@@ -1,5 +1,5 @@
 --[[--
-notesave.lua — decide donde y como se guarda una respuesta como nota.
+ai_lookup_notesave.lua — decide donde y como se guarda una respuesta como nota.
 
 No depende de ningun modulo de KOReader, para poder probarlo fuera de el.
 --]]

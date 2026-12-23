@@ -1,5 +1,5 @@
 --[[--
-answercache.lua — respuestas guardadas, para no repetir una consulta identica.
+ai_lookup_answercache.lua — respuestas guardadas, para no repetir una consulta identica.
 
 No depende de ningun widget de KOReader: recibe el almacen (un LuaSettings) y la
 funcion de resumen como parametros.

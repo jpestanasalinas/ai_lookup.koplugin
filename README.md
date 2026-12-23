@@ -215,23 +215,28 @@ GitHub Actions ejecuta ambas en cada pull request y en `main`.
 
 ```
 ai_lookup.koplugin/
-├── _meta.lua                  # metadatos del plugin
-├── main.lua                   # lógica del plugin
-├── answercache.lua            # respuestas guardadas
-├── apierror.lua               # mensajes de error de la API
-├── netrequest.lua             # peticiones HTTP comunes
-├── textutil.lua               # Markdown y recorte del contexto
-├── dictentry.lua              # entrada de diccionario: lectura y composición
-├── dictview.lua               # ventana de la entrada de diccionario
-├── notesave.lua               # guardar la respuesta como nota
-├── updater.lua                # actualización desde el dispositivo
-├── ai_lookup_i18n.lua         # carga de las traducciones
-├── l10n/                      # traducciones de la interfaz (es.po)
-├── spec/                      # pruebas
-├── configuration.lua.sample   # configuración opcional (copiar a configuration.lua)
-├── LICENSE                    # licencia MIT
+├── _meta.lua                 # metadatos del plugin
+├── main.lua                  # lógica e interfaz del plugin
+├── ai_lookup_api.lua         # peticiones al modelo y lista de modelos
+├── ai_lookup_task.lua        # tareas de red en segundo plano
+├── ai_lookup_answercache.lua # respuestas guardadas
+├── ai_lookup_apierror.lua    # mensajes de error de la API
+├── ai_lookup_netrequest.lua  # peticiones HTTP comunes
+├── ai_lookup_textutil.lua    # Markdown y recorte del contexto
+├── ai_lookup_dictentry.lua   # entrada de diccionario: lectura y composición
+├── ai_lookup_dictview.lua    # ventana de la entrada de diccionario
+├── ai_lookup_notesave.lua    # guardar la respuesta como nota
+├── ai_lookup_updater.lua     # actualización desde el dispositivo
+├── ai_lookup_i18n.lua        # carga de las traducciones
+├── l10n/                     # traducciones de la interfaz (es.po)
+├── spec/                     # pruebas
+├── configuration.lua.sample  # configuración opcional (copiar a configuration.lua)
+├── LICENSE                   # licencia MIT
 └── README.md
 ```
+
+Los módulos llevan el prefijo `ai_lookup_` porque KOReader comparte `require()` entre
+todos los plugins: un nombre genérico podría chocar con el de otro.
 
 ## Licencia
 

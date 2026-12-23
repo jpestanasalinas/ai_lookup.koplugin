@@ -1,4 +1,4 @@
-local NoteSave = require("notesave")
+local NoteSave = require("ai_lookup_notesave")
 
 describe("NoteSave.findHighlight", function()
     it("finds a highlight by its xpointers", function()

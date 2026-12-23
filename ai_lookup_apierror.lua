@@ -1,7 +1,8 @@
 --[[--
-apierror.lua — mensajes comprensibles para las respuestas de error de la API.
+ai_lookup_apierror.lua — mensajes comprensibles para las respuestas de error de la API.
 --]]
 
+local TextUtil = require("ai_lookup_textutil")
 local _ = require("ai_lookup_i18n")
 local T = require("ffi/util").template
 
@@ -10,15 +11,8 @@ local MAX_DETAIL_BYTES = 600
 local ApiError = {}
 
 local function truncate(text)
-    if #text <= MAX_DETAIL_BYTES then
-        return text
-    end
-    local last = MAX_DETAIL_BYTES
-    -- No partir un caracter UTF-8 (bytes de continuacion: 0x80-0xBF).
-    while last > 0 and text:byte(last + 1) >= 0x80 and text:byte(last + 1) < 0xC0 do
-        last = last - 1
-    end
-    return text:sub(1, last) .. "…"
+    local head = TextUtil.utf8Head(text, MAX_DETAIL_BYTES)
+    return #head < #text and head .. "…" or text
 end
 
 -- Devuelve error.message (o error, si es una cadena) del cuerpo, o nil. Algunos

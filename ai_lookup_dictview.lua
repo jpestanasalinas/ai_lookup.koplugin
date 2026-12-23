@@ -1,5 +1,5 @@
 --[[--
-dictview.lua — ventana propia para la entrada de diccionario. Usa el mismo
+ai_lookup_dictview.lua — ventana propia para la entrada de diccionario. Usa el mismo
 componente HTML que los diccionarios de KOReader (ScrollHtmlWidget), con CSS
 propio, lo que TextViewer no permite.
 --]]

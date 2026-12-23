@@ -14,34 +14,31 @@ menu para usar Gemini, OpenRouter u otro proveedor compatible.
 @module koplugin.ai_lookup
 --]]
 
-local AnswerCache = require("answercache")
-local ApiError = require("apierror")
+local AnswerCache = require("ai_lookup_answercache")
+local Api = require("ai_lookup_api")
 local ConfirmBox = require("ui/widget/confirmbox")
 local DataStorage = require("datastorage")
 local Device = require("device")
-local DictEntry = require("dictentry")
-local DictView = require("dictview")
+local DictEntry = require("ai_lookup_dictentry")
+local DictView = require("ai_lookup_dictview")
 local Event = require("ui/event")
 local InfoMessage = require("ui/widget/infomessage")
 local InputDialog = require("ui/widget/inputdialog")
 local KeyValuePage = require("ui/widget/keyvaluepage")
 local LuaSettings = require("luasettings")
-local NetRequest = require("netrequest")
-local NetworkMgr = require("ui/network/manager")
-local NoteSave = require("notesave")
+local NoteSave = require("ai_lookup_notesave")
 local SpinWidget = require("ui/widget/spinwidget")
 local TextViewer = require("ui/widget/textviewer")
-local Trapper = require("ui/trapper")
+local Task = require("ai_lookup_task")
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local md5 = require("ffi/sha2").md5
 local json = require("json")
 local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
-local socketutil = require("socketutil")
 local util = require("util")
-local TextUtil = require("textutil")
-local Updater = require("updater")
+local TextUtil = require("ai_lookup_textutil")
+local Updater = require("ai_lookup_updater")
 local Utf8Proc = require("ffi/utf8proc")
 local _ = require("ai_lookup_i18n")
 local gettext = require("gettext")
@@ -83,27 +80,7 @@ local LANGUAGE_BY_CODE = {
 -- Si el idioma de la interfaz no esta en la tabla.
 local FALLBACK_LANGUAGE = "English"
 
-local REQUEST_BLOCK_TIMEOUT = 30
-local REQUEST_TOTAL_TIMEOUT = 90
 local MAX_ANSWER_CHARS = 4000
-
--- Filtro por nombre para la lista de modelos: la API no expone si un modelo
--- es de pago, de audio o preview, asi que descartamos los que no son modelos
--- de chat (audio, moderacion, embeddings, guard, preview, etc.).
-local MODEL_ID_DENYLIST = {
-    "whisper", "tts", "orpheus", "guard", "embed", "moderation",
-    "safeguard", "speech", "rerank", "preview", "audio", "canary",
-}
-
-local function is_usable_chat_model(id)
-    local lower = id:lower()
-    for _, word in ipairs(MODEL_ID_DENYLIST) do
-        if lower:find(word, 1, true) then
-            return false
-        end
-    end
-    return true
-end
 
 -- Devuelve la longitud en bytes del primer caracter UTF-8 de la cadena.
 local function first_char_len(s)
@@ -315,6 +292,30 @@ function AILookup:getConfig()
     }
 end
 
+local function refresh_menu(touchmenu_instance)
+    if touchmenu_instance then
+        touchmenu_instance:updateItems()
+    end
+end
+
+-- Guarda un ajuste y actualiza el menu, si esta abierto.
+function AILookup:saveSetting(key, value, touchmenu_instance)
+    self.settings:saveSetting(key, value)
+    self.settings:flush()
+    refresh_menu(touchmenu_instance)
+end
+
+-- Indica si hay API key; si no, avisa con el error de configuration.lua o, si
+-- no lo hay, con el mensaje indicado.
+function AILookup:checkApiKey(config, missing_text)
+    if config.api_key and config.api_key ~= "" then
+        return true
+    end
+    local _values, config_error = self:getConfigFileDefaults()
+    UIManager:show(InfoMessage:new{ text = config_error or missing_text })
+    return false
+end
+
 --==========================================================================
 -- Consulta
 --==========================================================================
@@ -349,7 +350,7 @@ function AILookup:buildUserPrompt(config, selection, before, after)
         )
     end
 
-    -- Estilo diccionario: el modelo devuelve los datos en JSON y dictentry.lua
+    -- Estilo diccionario: el modelo devuelve los datos en JSON y ai_lookup_dictentry.lua
     -- compone la entrada. El idioma se sustituye en el esqueleto antes de pasar
     -- por T(), escapando "%" para gsub.
     local schema = DictEntry.SCHEMA:gsub("%%1", (config.language:gsub("%%", "%%%%")))
@@ -372,85 +373,6 @@ local EXPLANATION_SYSTEM_PROMPT = "You are a precise reading assistant and dicti
     .. "*italic* and '- ' bullet lists. Do not use headings (#), "
     .. "tables, code blocks, backticks or links. "
     .. "Be concise and objective."
-
--- Solo hace red: se ejecuta en un subproceso, asi que no debe tocar la UI.
-function AILookup:queryModel(config, prompt)
-    local request_body = {
-        model = config.model,
-        messages = {
-            {
-                role = "system",
-                content = config.system_prompt,
-            },
-            {
-                role = "user",
-                content = prompt,
-            },
-        },
-        temperature = 0.3,
-        stream = false,
-    }
-
-    local ok_encode, encoded = pcall(json.encode, request_body)
-    if not ok_encode or not encoded then
-        return { ok = false, error = _("Could not encode the request.") }
-    end
-
-    local response, request_error = NetRequest.send{
-        url = config.endpoint,
-        method = "POST",
-        headers = {
-            ["Content-Type"] = "application/json",
-            ["Content-Length"] = tostring(#encoded),
-            ["Authorization"] = "Bearer " .. config.api_key,
-        },
-        body = encoded,
-        block_timeout = REQUEST_BLOCK_TIMEOUT,
-        total_timeout = REQUEST_TOTAL_TIMEOUT,
-    }
-    if not response then
-        return { ok = false, error = request_error }
-    end
-    local code, headers, status = response.code, response.headers, response.status
-    if code ~= 200 then
-        local body = response.body
-        logger.warn("AI Lookup HTTP error:", tostring(code), body:sub(1, 600))
-        -- socketutil.describe_error no existe en todas las versiones de KOReader.
-        local reason
-        if socketutil.describe_error then
-            reason = socketutil.describe_error(code, REQUEST_BLOCK_TIMEOUT, REQUEST_TOTAL_TIMEOUT)
-        end
-        return {
-            ok = false,
-            error = ApiError.describe(code, headers, body, function(text)
-                return json.decode(text, json.decode.simple)
-            end, reason or tostring(status or "")),
-        }
-    end
-
-    local ok_decode, decoded = pcall(json.decode, response.body, json.decode.simple)
-    if not ok_decode or type(decoded) ~= "table" then
-        return { ok = false, error = _("The response is not valid JSON.") }
-    end
-    -- "error" es un objeto o una cadena; otros valores (false, p. ej.) no lo son.
-    local api_error = decoded.error
-    if type(api_error) == "table" or (type(api_error) == "string" and api_error ~= "") then
-        local message = api_error
-        if type(api_error) == "table" then
-            message = type(api_error.message) == "string" and api_error.message or _("unknown error")
-        end
-        return { ok = false, error = _("The API returned an error: ") .. message }
-    end
-
-    local choice = type(decoded.choices) == "table" and decoded.choices[1]
-    local message = type(choice) == "table" and choice.message
-    local answer = type(message) == "table" and message.content
-    if type(answer) ~= "string" or answer == "" then
-        return { ok = false, error = _("The model returned an empty answer.") }
-    end
-
-    return { ok = true, text = answer }
-end
 
 function AILookup:lookup(reader_highlight)
     local selected = reader_highlight.selected_text
@@ -489,96 +411,69 @@ function AILookup:lookup(reader_highlight)
         end
     end
 
-    local query
-    local function parseEntry(text)
-        if config.answer_style ~= "explanation" then
-            return DictEntry.parse(text, json.decode)
-        end
-    end
+    local is_dictionary = config.answer_style ~= "explanation"
 
-    local function show(entry, text, refresh_callback)
+    -- refresh_callback solo se pasa con las respuestas guardadas.
+    local function show(text, refresh_callback)
+        local entry = is_dictionary and DictEntry.parse(text, json.decode)
         if entry then
             self:showEntry(entry, config, save_note, refresh_callback)
         else
             self:showResult(selection, text, save_note, refresh_callback)
         end
+        return entry
     end
 
-    local function finish(result)
-        if not result or not result.ok then
-            UIManager:show(InfoMessage:new{
-                text = T(_("Could not get an answer:\n%1"), (result and result.error) or _("unknown error")),
-            })
+    local function query()
+        if not self:checkApiKey(config,
+                _("No API key configured yet.\nOpen the menu: Search → AI Lookup settings.")) then
             return
         end
-        local entry = parseEntry(result.text)
-        -- Una entrada de diccionario que no se puede leer no se guarda: asi la
-        -- siguiente consulta vuelve a intentarlo.
-        if entry or config.answer_style == "explanation" then
-            self.cache:put(cache_key, result.text)
-        end
-        show(entry, result.text)
-    end
-
-    -- La consulta se hace siempre en un subproceso (Trapper). Es importante
-    -- NO bloquear el hilo principal con la peticion de red: en Android eso
-    -- hace crashear el hilo de render (hwuiTask) del proceso.
-    local function run()
-        Trapper:wrap(function()
-            logger.dbg("AI Lookup:", request_config.endpoint, request_config.model)
-            local completed, result = Trapper:dismissableRunInSubprocess(function()
-                local query_ok, res = xpcall(function()
-                    return self:queryModel(request_config, prompt)
-                end, function(err)
-                    logger.warn("AI Lookup query error:", err, debug.traceback("", 2))
-                    return tostring(err)
-                end)
-                if not query_ok then
-                    return { ok = false, error = res }
-                end
-                return res
-            end, _("Consulting the AI…"))
-
-            if not completed then
+        Task.run{
+            message = _("Consulting the AI…"),
+            work = function()
+                logger.dbg("AI Lookup:", request_config.endpoint, request_config.model)
+                return Api.queryModel(request_config, prompt)
+            end,
+            on_cancel = function()
                 UIManager:show(InfoMessage:new{ text = _("Consultation interrupted.") })
-                return
-            end
-            if result == nil then
-                logger.warn("AI Lookup: the subprocess did not return a result")
-                UIManager:show(InfoMessage:new{ text = _("Could not get an answer: the consultation failed.") })
-                return
-            end
-            finish(result)
-        end)
-    end
-
-    query = function()
-        if not config.api_key or config.api_key == "" then
-            local _values, config_error = self:getConfigFileDefaults()
-            UIManager:show(InfoMessage:new{
-                text = config_error
-                    or _("No API key configured yet.\nOpen the menu: Search → AI Lookup settings."),
-            })
-            return
-        end
-        if NetworkMgr:willRerunWhenOnline(run) then
-            return
-        end
-        run()
+            end,
+            error_text = _("Could not get an answer:\n%1"),
+            no_response_text = _("Could not get an answer: the consultation failed."),
+            on_success = function(result)
+                local entry = show(result.text)
+                -- Una entrada de diccionario que no se puede leer no se guarda:
+                -- asi la siguiente consulta vuelve a intentarlo.
+                if entry or not is_dictionary then
+                    self.cache:put(cache_key, result.text)
+                end
+            end,
+        }
     end
 
     -- Una respuesta guardada se muestra sin red ni API key.
     local cached = self.cache:get(cache_key)
     if cached then
-        show(parseEntry(cached), cached, query)
-        return
+        show(cached, query)
+    else
+        query()
     end
-    query()
 end
 
 local function copy_to_clipboard(text)
     Device.input.setClipboardText(text)
     UIManager:show(InfoMessage:new{ text = _("Copied to clipboard.") })
+end
+
+-- Acciones de los botones "Copy" y "Save as note"; nil si no proceden.
+local function answer_callbacks(plain, save_note)
+    local copy_callback = Device:hasClipboard() and function()
+        copy_to_clipboard(plain)
+    end or nil
+    local note_callback = save_note and function()
+        save_note(plain)
+    end or nil
+    return copy_callback, note_callback
 end
 
 -- Pone la nota en un resaltado, avisando a KOReader igual que su editor de
@@ -648,20 +543,7 @@ end
 -- refresh_callback solo llega con las respuestas guardadas.
 function AILookup:showEntry(entry, config, save_note, refresh_callback)
     local plain = DictEntry.toPlain(entry, config.language)
-    local copy_callback
-    if Device:hasClipboard() then
-        copy_callback = function()
-            copy_to_clipboard(plain)
-        end
-    end
-
-    local note_callback
-    if save_note then
-        note_callback = function()
-            save_note(plain)
-        end
-    end
-
+    local copy_callback, note_callback = answer_callbacks(plain, save_note)
     local title = refresh_callback and _("AI Lookup (saved)") or _("AI Lookup")
     if config.output_format == "plain" then
         self:showTextViewer({ title = title, text = plain }, copy_callback, note_callback, refresh_callback)
@@ -720,20 +602,7 @@ function AILookup:showResult(selection, text, save_note, refresh_callback)
         text_format = "html"
     end
 
-    local copy_callback
-    if Device:hasClipboard() then
-        copy_callback = function()
-            copy_to_clipboard(plain)
-        end
-    end
-
-    local note_callback
-    if save_note then
-        note_callback = function()
-            save_note(plain)
-        end
-    end
-
+    local copy_callback, note_callback = answer_callbacks(plain, save_note)
     local title = refresh_callback and _("AI Lookup (saved)") or _("AI Lookup")
     self:showTextViewer({
         title = title .. ": " .. capitalize_first(selection),
@@ -805,16 +674,12 @@ function AILookup:addToMainMenu(menu_items)
                 callback = function(touchmenu_instance)
                     local new_style = self:getConfig().answer_style == "explanation"
                         and "dictionary" or "explanation"
-                    self.settings:saveSetting("answer_style", new_style)
-                    self.settings:flush()
+                    self:saveSetting("answer_style", new_style, touchmenu_instance)
                     UIManager:show(InfoMessage:new{
                         text = new_style == "dictionary"
                             and _("Answer style set to dictionary.")
                             or _("Answer style set to explanation."),
                     })
-                    if touchmenu_instance then
-                        touchmenu_instance:updateItems()
-                    end
                 end,
             },
             {
@@ -826,16 +691,12 @@ function AILookup:addToMainMenu(menu_items)
                 callback = function(touchmenu_instance)
                     local new_fmt = self:getConfig().output_format == "plain"
                         and "html" or "plain"
-                    self.settings:saveSetting("output_format", new_fmt)
-                    self.settings:flush()
+                    self:saveSetting("output_format", new_fmt, touchmenu_instance)
                     UIManager:show(InfoMessage:new{
                         text = new_fmt == "plain"
                             and _("Output format set to plain text.")
                             or _("Output format set to formatted."),
                     })
-                    if touchmenu_instance then
-                        touchmenu_instance:updateItems()
-                    end
                 end,
             },
             {
@@ -898,9 +759,7 @@ function AILookup:confirmClearCache(touchmenu_instance)
         ok_text = _("Delete"),
         ok_callback = function()
             self.cache:clear()
-            if touchmenu_instance then
-                touchmenu_instance:updateItems()
-            end
+            refresh_menu(touchmenu_instance)
         end,
     })
 end
@@ -918,9 +777,7 @@ function AILookup:confirmRestoreDefaults(touchmenu_instance)
             -- en la copia de respaldo.
             os.remove(self.settings.file .. ".old")
             UIManager:show(InfoMessage:new{ text = _("Settings restored to defaults.") })
-            if touchmenu_instance then
-                touchmenu_instance:updateItems()
-            end
+            refresh_menu(touchmenu_instance)
         end,
     })
 end
@@ -944,12 +801,9 @@ function AILookup:editSetting(title, key, touchmenu_instance)
                     text = _("Set"),
                     is_enter_default = true,
                     callback = function()
-                        self.settings:saveSetting(key, trim(dialog:getInputText()))
-                        self.settings:flush()
+                        local value = trim(dialog:getInputText())
                         UIManager:close(dialog)
-                        if touchmenu_instance then
-                            touchmenu_instance:updateItems()
-                        end
+                        self:saveSetting(key, value, touchmenu_instance)
                     end,
                 },
             },
@@ -970,116 +824,31 @@ function AILookup:editContextWords(touchmenu_instance)
         value_hold_step = 20,
         default_value = DEFAULT_CONTEXT_WORDS,
         callback = function(spin)
-            self.settings:saveSetting("context_words", spin.value)
-            self.settings:flush()
-            if touchmenu_instance then
-                touchmenu_instance:updateItems()
-            end
+            self:saveSetting("context_words", spin.value, touchmenu_instance)
         end,
     })
 end
 
 --==========================================================================
--- Lista de modelos disponibles (GET <base>/models, compatible con OpenAI)
+-- Selectores de modelo y de idioma
 --==========================================================================
-
-function AILookup:getModelsUrl(endpoint)
-    local base = endpoint:gsub("/chat/completions/*$", "")
-    if base == endpoint then
-        base = endpoint:gsub("/*$", "")
-    end
-    return base .. "/models"
-end
-
-function AILookup:fetchModels(config)
-    local response, request_error = NetRequest.send{
-        url = self:getModelsUrl(config.endpoint),
-        method = "GET",
-        headers = { ["Authorization"] = "Bearer " .. config.api_key },
-        block_timeout = REQUEST_BLOCK_TIMEOUT,
-        total_timeout = REQUEST_TOTAL_TIMEOUT,
-    }
-    if not response then
-        return { ok = false, error = request_error }
-    end
-    local code, headers, status = response.code, response.headers, response.status
-    if code ~= 200 then
-        local body = response.body
-        logger.warn("AI Lookup models HTTP error:", tostring(code), body:sub(1, 600))
-        return {
-            ok = false,
-            error = ApiError.describe(code, headers, body, function(text)
-                return json.decode(text, json.decode.simple)
-            end, tostring(status or "")),
-        }
-    end
-
-    local ok_decode, decoded = pcall(json.decode, response.body, json.decode.simple)
-    if not ok_decode or type(decoded) ~= "table" or type(decoded.data) ~= "table" then
-        return { ok = false, error = _("Could not parse the model list.") }
-    end
-
-    local ids = {}
-    for _, entry in ipairs(decoded.data) do
-        if type(entry) == "table" and type(entry.id) == "string" then
-            if is_usable_chat_model(entry.id) then
-                table.insert(ids, entry.id)
-            end
-        end
-    end
-    table.sort(ids)
-    if #ids == 0 then
-        return { ok = false, error = _("No models available for this API key.") }
-    end
-    return { ok = true, models = ids }
-end
 
 function AILookup:fetchAndChooseModel(touchmenu_instance)
     local config = self:getConfig()
-    if not config.api_key or config.api_key == "" then
-        local _values, config_error = self:getConfigFileDefaults()
-        UIManager:show(InfoMessage:new{ text = config_error or _("Set your API key first.") })
+    if not self:checkApiKey(config, _("Set your API key first.")) then
         return
     end
-
-    local function run()
-        Trapper:wrap(function()
-            local ok, err = xpcall(function()
-                local completed, result = Trapper:dismissableRunInSubprocess(function()
-                    return self:fetchModels(config)
-                end, _("Fetching models…"))
-
-                if not completed then
-                    return
-                end
-                if type(result) ~= "table" then
-                    UIManager:show(InfoMessage:new{
-                        text = _("Could not fetch the model list (no response from the subprocess)."),
-                    })
-                    return
-                end
-                if not result.ok then
-                    UIManager:show(InfoMessage:new{
-                        text = T(_("Could not fetch models:\n%1"), tostring(result.error or _("unknown error"))),
-                    })
-                    return
-                end
-                self:showModelPicker(result.models, touchmenu_instance)
-            end, debug.traceback)
-
-            if not ok then
-                logger.warn("AI Lookup fetch error:", err)
-                UIManager:show(InfoMessage:new{
-                    text = T(_("AI Lookup error:\n%1"), tostring(err)),
-                })
-            end
-        end)
-    end
-
-    if NetworkMgr:willRerunWhenOnline(run) then
-        return
-    end
-    run()
+    Task.run{
+        message = _("Fetching models…"),
+        work = function()
+            return Api.fetchModels(config)
+        end,
+        error_text = _("Could not fetch models:\n%1"),
+        no_response_text = _("Could not fetch the model list (no response from the subprocess)."),
+        on_success = function(result)
+            self:showModelPicker(result.models, touchmenu_instance)
+        end,
+    }
 end
 
 function AILookup:showModelPicker(models, touchmenu_instance)
@@ -1092,13 +861,9 @@ function AILookup:showModelPicker(models, touchmenu_instance)
             model,
             model == current and current_label or "",
             callback = function()
-                self.settings:saveSetting("model", model)
-                self.settings:flush()
                 UIManager:close(picker)
+                self:saveSetting("model", model, touchmenu_instance)
                 UIManager:show(InfoMessage:new{ text = T(_("Model set to %1."), model) })
-                if touchmenu_instance then
-                    touchmenu_instance:updateItems()
-                end
             end,
         })
     end
@@ -1119,13 +884,9 @@ function AILookup:showLanguagePicker(touchmenu_instance)
             _(lang),
             lang == current and current_label or "",
             callback = function()
-                self.settings:saveSetting("language", lang)
-                self.settings:flush()
                 UIManager:close(picker)
+                self:saveSetting("language", lang, touchmenu_instance)
                 UIManager:show(InfoMessage:new{ text = T(_("Answer language set to %1."), _(lang)) })
-                if touchmenu_instance then
-                    touchmenu_instance:updateItems()
-                end
             end,
         })
     end
@@ -1170,121 +931,91 @@ function AILookup:checkForUpdates()
         return
     end
 
+    Task.run{
+        message = _("Checking for updates…"),
+        work = function()
+            local tag, err = Updater:getLatestTag()
+            if not tag then
+                return { ok = false, error = err or _("Could not check for updates.") }
+            end
+            return { ok = true, tag = tag }
+        end,
+        error_text = _("Could not check for updates:\n%1"),
+        no_response_text = _("Could not check for updates (no response from the subprocess)."),
+        on_success = function(result)
+            self:offerUpdate(result.tag)
+        end,
+    }
+end
+
+-- Propone instalar el tag si es posterior a la version instalada.
+function AILookup:offerUpdate(tag)
     local local_version = self:getLocalVersion()
-
-    local function run()
-        Trapper:wrap(function()
-            local completed, result = Trapper:dismissableRunInSubprocess(function()
-                local query_ok, tag, err = pcall(function()
-                    return Updater:getLatestTag()
-                end)
-                if not query_ok then
-                    return { ok = false, error = tostring(tag) }
-                end
-                if not tag then
-                    return { ok = false, error = err or _("Could not check for updates.") }
-                end
-                return { ok = true, tag = tag }
-            end, _("Checking for updates…"))
-
-            if not completed then
-                return
-            end
-            if type(result) ~= "table" then
-                UIManager:show(InfoMessage:new{ text = _("Could not check for updates (no response from the subprocess).") })
-                return
-            end
-            if not result.ok then
-                UIManager:show(InfoMessage:new{
-                    text = T(_("Could not check for updates:\n%1"), tostring(result.error)),
-                })
-                return
-            end
-
-            local latest = Updater:normalizeVersion(result.tag)
-            if not local_version or Updater:compareVersions(latest, local_version) <= 0 then
-                UIManager:show(InfoMessage:new{
-                    text = T(_("You already have the latest version (v%1)."), tostring(local_version or "?")),
-                })
-                return
-            end
-
-            UIManager:show(ConfirmBox:new{
-                text = T(_("A new version is available.\n\nInstalled: v%1\nAvailable: v%2\n\nUpdate now?"),
-                    tostring(local_version), tostring(latest)),
-                ok_text = _("Update"),
-                ok_callback = function()
-                    self:performUpdate(result.tag)
-                end,
-            })
-        end)
-    end
-
-    if NetworkMgr:willRerunWhenOnline(run) then
+    local latest = Updater:normalizeVersion(tag)
+    if not local_version or Updater:compareVersions(latest, local_version) <= 0 then
+        UIManager:show(InfoMessage:new{
+            text = T(_("You already have the latest version (v%1)."), tostring(local_version or "?")),
+        })
         return
     end
-    run()
+
+    UIManager:show(ConfirmBox:new{
+        text = T(_("A new version is available.\n\nInstalled: v%1\nAvailable: v%2\n\nUpdate now?"),
+            tostring(local_version), tostring(latest)),
+        ok_text = _("Update"),
+        ok_callback = function()
+            self:performUpdate(tag)
+        end,
+    })
 end
 
 function AILookup:performUpdate(tag)
     local plugin_path = self.path
 
-    local function run()
-        Trapper:wrap(function()
-            -- Solo la descarga y la extraccion se pueden cancelar tocando la
-            -- pantalla (mata el subproceso).
-            local completed, result = Trapper:dismissableRunInSubprocess(function()
-                local ok, res = pcall(function()
-                    return Updater:prepareUpdate(plugin_path, tag)
-                end)
-                if not ok then
-                    return { ok = false, error = tostring(res) }
-                end
-                return res
-            end, _("Downloading the update…"))
+    -- Solo la descarga y la extraccion se pueden cancelar tocando la pantalla
+    -- (mata el subproceso).
+    Task.run{
+        message = _("Downloading the update…"),
+        work = function()
+            return Updater:prepareUpdate(plugin_path, tag)
+        end,
+        on_cancel = function()
+            Updater:discardUpdate(plugin_path)
+            UIManager:show(InfoMessage:new{ text = _("Update interrupted.") })
+        end,
+        error_text = _("The update failed:\n%1"),
+        no_response_text = _("The update failed (no response from the subprocess)."),
+        on_success = function(result)
+            self:installUpdate(result.root, result.version)
+        end,
+    }
+end
 
-            if not completed then
-                Updater:discardUpdate(plugin_path)
-                UIManager:show(InfoMessage:new{ text = _("Update interrupted.") })
-                return
-            end
+-- Instala la version preparada en root. No usa la red y va en el proceso
+-- principal, para que no se pueda interrumpir a medias.
+function AILookup:installUpdate(root, version)
+    local installing = InfoMessage:new{ text = _("Installing the update…") }
+    UIManager:show(installing)
+    UIManager:forceRePaint()
+    local ok, result = pcall(function()
+        return Updater:applyUpdate(self.path, root)
+    end)
+    UIManager:close(installing)
 
-            -- El reemplazo no usa la red y va en el proceso principal, para que
-            -- no se pueda interrumpir a medias.
-            if type(result) == "table" and result.ok then
-                local installing = InfoMessage:new{ text = _("Installing the update…") }
-                UIManager:show(installing)
-                UIManager:forceRePaint()
-                local version = result.version
-                local ok, res = pcall(function()
-                    return Updater:applyUpdate(plugin_path, result.root)
-                end)
-                UIManager:close(installing)
-                result = ok and res or { ok = false, error = tostring(res) }
-                result.version = version
-            end
-            if type(result) ~= "table" then
-                UIManager:show(InfoMessage:new{ text = _("The update failed (no response from the subprocess).") })
-                return
-            end
-            if not result.ok then
-                UIManager:show(InfoMessage:new{
-                    text = T(_("The update failed:\n%1"), tostring(result.error)),
-                })
-                return
-            end
-
-            UIManager:askForRestart(
-                T(_("AI Lookup updated to v%1.\n\nPlease restart KOReader to apply the changes."),
-                    tostring(result.version or Updater:normalizeVersion(tag)))
-            )
-        end)
+    local err
+    if not ok then
+        err = result
+    elseif not result.ok then
+        err = result.error
     end
-
-    if NetworkMgr:willRerunWhenOnline(run) then
+    if err then
+        UIManager:show(InfoMessage:new{ text = T(_("The update failed:\n%1"), tostring(err)) })
         return
     end
-    run()
+
+    UIManager:askForRestart(
+        T(_("AI Lookup updated to v%1.\n\nPlease restart KOReader to apply the changes."), tostring(version))
+    )
 end
 
 return AILookup

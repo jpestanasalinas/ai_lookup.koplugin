@@ -1,4 +1,4 @@
-local DictEntry = require("dictentry")
+local DictEntry = require("ai_lookup_dictentry")
 local decode = require("json_decode")
 
 local VALID = [[

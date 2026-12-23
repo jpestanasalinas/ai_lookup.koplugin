@@ -1,5 +1,5 @@
 --[[--
-netrequest.lua — peticiones HTTP y HTTPS con tiempos de espera.
+ai_lookup_netrequest.lua — peticiones HTTP y HTTPS con tiempos de espera.
 
 Hace red, asi que debe llamarse desde un subproceso (Trapper).
 --]]

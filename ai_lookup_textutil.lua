@@ -1,5 +1,5 @@
 --[[--
-textutil.lua — conversion del Markdown del modelo y recorte del contexto.
+ai_lookup_textutil.lua — conversion del Markdown del modelo y recorte del contexto.
 
 No depende de ningun modulo de KOReader, para poder probarlo fuera de el.
 --]]

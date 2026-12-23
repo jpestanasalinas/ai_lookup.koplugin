@@ -1,5 +1,5 @@
 --[[--
-dictentry.lua — entrada de diccionario: lee el JSON del modelo y la compone en
+ai_lookup_dictentry.lua — entrada de diccionario: lee el JSON del modelo y la compone en
 HTML (para la ventana propia) o en texto plano (visor y portapapeles).
 
 No depende de ningun widget de KOReader: el decodificador JSON se recibe como

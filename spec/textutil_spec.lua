@@ -1,4 +1,4 @@
-local TextUtil = require("textutil")
+local TextUtil = require("ai_lookup_textutil")
 
 local MAX = TextUtil.MAX_CONTEXT_BYTES
 
