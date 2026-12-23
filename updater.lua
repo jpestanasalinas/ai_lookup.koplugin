@@ -202,101 +202,161 @@ function Updater:readVersion(dir)
     return nil
 end
 
--- Descarga e instala el tag indicado sobre plugin_path. Devuelve
--- { ok = true, version = ... } o { ok = false, error = ... }.
--- Debe ejecutarse en un subproceso.
-function Updater:installUpdate(plugin_path, tag)
+-- Rutas de trabajo, todas junto a la carpeta del plugin para que los rename no
+-- crucen sistemas de archivos.
+local function updatePaths(plugin_path)
     plugin_path = tostring(plugin_path):gsub("[/\\]+$", "")
     local parent = plugin_path:match("(.*)[/\\][^/\\]+$")
     if not parent or parent == "" then
+        return nil
+    end
+    return {
+        plugin = plugin_path,
+        zip = parent .. "/ai_lookup.koplugin_update.zip",
+        staging = parent .. "/ai_lookup.koplugin_staging",
+        backup = parent .. "/ai_lookup.koplugin.backup",
+    }
+end
+
+local function removeDownload(paths)
+    pcall(os.remove, paths.zip)
+    pcall(util.purgeDir, paths.staging)
+end
+
+-- Un backup que sigue ahi puede ser la unica copia del plugin o de la
+-- configuracion (p. ej. tras un rollback fallido): nunca se sobrescribe.
+local function freeBackupPath(base)
+    local path, n = base, 1
+    while lfs.attributes(path, "mode") ~= nil do
+        path = base .. "." .. n
+        n = n + 1
+    end
+    return path
+end
+
+local function readAll(path)
+    local file = io.open(path, "rb")
+    if not file then
+        return nil
+    end
+    local content = file:read("*a")
+    file:close()
+    return content
+end
+
+-- util.copyFile no informa de los errores de escritura (p. ej. disco lleno),
+-- asi que se compara el resultado con el original.
+local function copyVerified(from, to)
+    local err = util.copyFile(from, to)
+    if err then
+        return false, tostring(err)
+    end
+    local original = readAll(from)
+    if original == nil or readAll(to) ~= original then
+        return false, _("the copy is incomplete")
+    end
+    return true
+end
+
+-- Borra el zip y la carpeta temporal de una actualizacion interrumpida.
+function Updater:discardUpdate(plugin_path)
+    local paths = updatePaths(plugin_path)
+    if paths then
+        removeDownload(paths)
+    end
+end
+
+-- Descarga, extrae y verifica el tag indicado sin tocar la carpeta del plugin,
+-- por lo que se puede interrumpir en cualquier momento. Devuelve
+-- { ok = true, root = ..., version = ... } o { ok = false, error = ... }.
+-- Debe ejecutarse en un subproceso.
+function Updater:prepareUpdate(plugin_path, tag)
+    local paths = updatePaths(plugin_path)
+    if not paths then
         return { ok = false, error = _("Could not determine the plugins folder.") }
     end
-    local zip_path = parent .. "/ai_lookup.koplugin_update.zip"
-    local staging = parent .. "/ai_lookup.koplugin_staging"
-    local backup = parent .. "/ai_lookup.koplugin.backup"
-    local preserved = parent .. "/ai_lookup.koplugin_configuration.lua"
 
-    local function cleanup()
-        pcall(os.remove, zip_path)
-        pcall(os.remove, preserved)
-        pcall(util.purgeDir, staging)
-        pcall(util.purgeDir, backup)
+    local function fail(message)
+        removeDownload(paths)
+        return { ok = false, error = message }
     end
 
     local expected = self:normalizeVersion(tag)
 
     -- 1. Descarga
-    pcall(os.remove, zip_path)
-    local download = self:downloadFile(self:zipUrl(tag), zip_path)
+    pcall(os.remove, paths.zip)
+    local download = self:downloadFile(self:zipUrl(tag), paths.zip)
     if not download.ok then
-        cleanup()
-        return { ok = false, error = T(_("Download failed: %1"), tostring(download.error)) }
+        return fail(T(_("Download failed: %1"), tostring(download.error)))
     end
 
     -- 2. Extraccion a una carpeta temporal
-    pcall(util.purgeDir, staging)
-    if not lfs.mkdir(staging) then
-        cleanup()
-        return { ok = false, error = _("Could not create a temporary folder. Is the plugins folder writable?") }
+    pcall(util.purgeDir, paths.staging)
+    if not lfs.mkdir(paths.staging) then
+        return fail(_("Could not create a temporary folder. Is the plugins folder writable?"))
     end
-    local extract_ok, extract_err = self:extractZip(zip_path, staging)
+    local extract_ok, extract_err = self:extractZip(paths.zip, paths.staging)
     if not extract_ok then
-        cleanup()
-        return { ok = false, error = T(_("Could not extract the update: %1"), tostring(extract_err)) }
+        return fail(T(_("Could not extract the update: %1"), tostring(extract_err)))
     end
 
     -- 3. Verificacion
-    local root = self:findPluginRoot(staging)
+    local root = self:findPluginRoot(paths.staging)
     if not root or lfs.attributes(root .. "/main.lua", "mode") ~= "file" then
-        cleanup()
-        return { ok = false, error = _("The downloaded update does not contain the expected files.") }
+        return fail(_("The downloaded update does not contain the expected files."))
     end
     local new_version = self:normalizeVersion(self:readVersion(root))
     if new_version ~= expected then
-        cleanup()
-        return {
-            ok = false,
-            error = T(_("Version mismatch: downloaded %1, expected %2."),
-                tostring(new_version), tostring(expected)),
-        }
+        return fail(T(_("Version mismatch: downloaded %1, expected %2."),
+            tostring(new_version), tostring(expected)))
     end
 
-    -- 4. Preserva la configuracion local del usuario (API key, etc.)
-    local config_src = plugin_path .. "/configuration.lua"
-    local has_config = lfs.attributes(config_src, "mode") == "file"
-    if has_config then
-        pcall(os.remove, preserved)
-        local copy_err = util.copyFile(config_src, preserved)
-        if copy_err then
-            has_config = false
-            logger.warn("AI Lookup updater: could not preserve configuration.lua:", tostring(copy_err))
+    return { ok = true, root = root, version = new_version }
+end
+
+-- Sustituye la carpeta del plugin por la version preparada en root. Devuelve
+-- { ok = true } o { ok = false, error = ... }.
+-- No debe interrumpirse: entre los dos rename no existe la carpeta del plugin.
+function Updater:applyUpdate(plugin_path, root)
+    local paths = updatePaths(plugin_path)
+    if not paths then
+        return { ok = false, error = _("Could not determine the plugins folder.") }
+    end
+
+    local function fail(message)
+        removeDownload(paths)
+        return { ok = false, error = message }
+    end
+
+    -- 4. Copia la configuracion local (API key, etc.) a la version nueva antes
+    -- de reemplazar nada: si no se puede conservar, no se actualiza.
+    local config_src = paths.plugin .. "/configuration.lua"
+    if lfs.attributes(config_src, "mode") == "file" then
+        local copied, copy_err = copyVerified(config_src, root .. "/configuration.lua")
+        if not copied then
+            return fail(T(_("Could not preserve configuration.lua: %1\nNothing was changed."), copy_err))
         end
     end
 
     -- 5. Reemplazo atomico: version actual -> backup, staging -> version actual
-    pcall(util.purgeDir, backup)
-    if not os.rename(plugin_path, backup) then
-        cleanup()
-        return { ok = false, error = _("Could not move the current plugin. Is the plugins folder writable?") }
+    local backup = freeBackupPath(paths.backup)
+    if not os.rename(paths.plugin, backup) then
+        return fail(_("Could not move the current plugin. Is the plugins folder writable?"))
     end
-    if not os.rename(root, plugin_path) then
-        os.rename(backup, plugin_path) -- rollback
-        cleanup()
-        return { ok = false, error = _("Could not install the new version. The previous version was restored.") }
-    end
-
-    -- 6. Restaura la configuracion del usuario
-    if has_config then
-        local restore_err = util.copyFile(preserved, plugin_path .. "/configuration.lua")
-        if restore_err then
-            logger.warn("AI Lookup updater: could not restore configuration.lua:", tostring(restore_err))
+    if not os.rename(root, paths.plugin) then
+        if not os.rename(backup, paths.plugin) then -- rollback
+            logger.err("AI Lookup updater: rollback failed, previous version is in", backup)
+            return fail(T(_("Could not install the new version, nor restore the previous one.\n\nThe previous version is in:\n%1\n\nRename that folder to:\n%2\nbefore restarting KOReader."),
+                backup, paths.plugin))
         end
+        return fail(_("Could not install the new version. The previous version was restored."))
     end
 
-    -- 7. Limpieza (version antigua y staging restante)
-    cleanup()
+    -- 6. Limpieza (version antigua y staging restante)
+    pcall(util.purgeDir, backup)
+    removeDownload(paths)
 
-    return { ok = true, version = new_version }
+    return { ok = true }
 end
 
 return Updater

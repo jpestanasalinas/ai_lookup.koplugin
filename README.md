@@ -122,7 +122,10 @@ manual: nunca se conecta a internet por su cuenta.
 - **Si instalaste el plugin con `git clone`**, actualiza con `git pull` desde la
   carpeta del plugin; la actualización automática está desactivada en ese caso
   para no borrar el repositorio.
+- Puedes cancelar tocando la pantalla mientras se descarga; el reemplazo de
+  archivos ya no se interrumpe.
 - Si algo falla durante la instalación, el plugin restaura la versión anterior.
+  Si tampoco puede restaurarla, te indica en qué carpeta ha quedado la copia.
 
 ## Otros proveedores gratuitos (compatible con OpenAI)
 

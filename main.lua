@@ -1048,19 +1048,37 @@ function AILookup:performUpdate(tag)
 
     local function run()
         Trapper:wrap(function()
+            -- Solo la descarga y la extraccion se pueden cancelar tocando la
+            -- pantalla (mata el subproceso).
             local completed, result = Trapper:dismissableRunInSubprocess(function()
                 local ok, res = pcall(function()
-                    return Updater:installUpdate(plugin_path, tag)
+                    return Updater:prepareUpdate(plugin_path, tag)
                 end)
                 if not ok then
                     return { ok = false, error = tostring(res) }
                 end
                 return res
-            end, _("Downloading and installing the update…"))
+            end, _("Downloading the update…"))
 
             if not completed then
+                Updater:discardUpdate(plugin_path)
                 UIManager:show(InfoMessage:new{ text = _("Update interrupted.") })
                 return
+            end
+
+            -- El reemplazo no usa la red y va en el proceso principal, para que
+            -- no se pueda interrumpir a medias.
+            if type(result) == "table" and result.ok then
+                local installing = InfoMessage:new{ text = _("Installing the update…") }
+                UIManager:show(installing)
+                UIManager:forceRePaint()
+                local version = result.version
+                local ok, res = pcall(function()
+                    return Updater:applyUpdate(plugin_path, result.root)
+                end)
+                UIManager:close(installing)
+                result = ok and res or { ok = false, error = tostring(res) }
+                result.version = version
             end
             if type(result) ~= "table" then
                 UIManager:show(InfoMessage:new{ text = _("The update failed (no response from the subprocess).") })
