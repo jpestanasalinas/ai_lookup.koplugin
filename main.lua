@@ -277,6 +277,42 @@ local AILookup = WidgetContainer:extend{
     is_doc_only = true,
 }
 
+-- Resultado de leer configuration.lua. Vive en el modulo, no en la instancia,
+-- porque KOReader crea una nueva cada vez que se abre un libro.
+local config_file
+-- El aviso de archivo con errores se muestra solo una vez por sesion.
+local config_error_shown = false
+
+-- Devuelve los valores del archivo y, si tiene errores, un mensaje para el
+-- usuario. Que el archivo no exista no es un error. El mensaje de Lua no se
+-- muestra ni se registra: puede citar el texto del archivo, API key incluida.
+-- Solo se aprovecha el numero de linea.
+local function load_config_file(path)
+    if not lfs.attributes(path, "mode") then
+        return {}
+    end
+    local chunk, err = loadfile(path)
+    local ok, result
+    if chunk then
+        ok, result = pcall(chunk)
+        if ok and type(result) == "table" then
+            return result
+        end
+        err = not ok and result or nil
+    end
+
+    local message
+    local line = type(err) == "string" and err:match("configuration%.lua:(%d+):")
+    if line then
+        message = T(_("configuration.lua has an error on line %1. Check that line and the one before it."), line)
+    elseif ok then
+        message = _("configuration.lua must return a table of settings (\"return { ... }\").")
+    else
+        message = _("configuration.lua could not be loaded.")
+    end
+    return {}, message
+end
+
 function AILookup:init()
     self.settings = LuaSettings:open(DataStorage:getSettingsDir() .. "/ai_lookup.lua")
 
@@ -295,6 +331,15 @@ function AILookup:init()
     if self.ui and self.ui.menu then
         self.ui.menu:registerToMainMenu(self)
     end
+
+    local _values, config_error = self:getConfigFileDefaults()
+    if config_error and not config_error_shown then
+        config_error_shown = true
+        -- En el siguiente ciclo, para que el lector no tape el aviso.
+        UIManager:nextTick(function()
+            UIManager:show(InfoMessage:new{ text = config_error })
+        end)
+    end
 end
 
 --==========================================================================
@@ -302,16 +347,19 @@ end
 --==========================================================================
 
 -- Permite preconfigurar el plugin con un archivo configuration.lua opcional
--- dentro de la carpeta del plugin.
+-- dentro de la carpeta del plugin. Se lee una sola vez por sesion.
 function AILookup:getConfigFileDefaults()
     if not self.path then
         return {}
     end
-    local ok, conf = pcall(dofile, self.path .. "/configuration.lua")
-    if ok and type(conf) == "table" then
-        return conf
+    if not config_file then
+        local values, err = load_config_file(self.path .. "/configuration.lua")
+        config_file = { values = values, error = err }
+        if err then
+            logger.warn("AI Lookup:", err)
+        end
     end
-    return {}
+    return config_file.values, config_file.error
 end
 
 function AILookup:getConfig()
@@ -499,8 +547,10 @@ function AILookup:lookup(reader_highlight)
 
     local config = self:getConfig()
     if not config.api_key or config.api_key == "" then
+        local _values, config_error = self:getConfigFileDefaults()
         UIManager:show(InfoMessage:new{
-            text = _("No API key configured yet.\nOpen the menu: Search → AI Lookup settings."),
+            text = config_error
+                or _("No API key configured yet.\nOpen the menu: Search → AI Lookup settings."),
         })
         return
     end
@@ -922,7 +972,8 @@ end
 function AILookup:fetchAndChooseModel(touchmenu_instance)
     local config = self:getConfig()
     if not config.api_key or config.api_key == "" then
-        UIManager:show(InfoMessage:new{ text = _("Set your API key first.") })
+        local _values, config_error = self:getConfigFileDefaults()
+        UIManager:show(InfoMessage:new{ text = config_error or _("Set your API key first.") })
         return
     end
 

@@ -75,6 +75,10 @@ Si prefieres un archivo, renombra `configuration.lua.sample` a
 `configuration.lua` y rellena los valores. Los ajustes guardados desde el menú
 tienen prioridad sobre este archivo.
 
+El archivo se lee una vez al iniciar KOReader: reinícialo después de editarlo.
+Si tiene errores, el plugin lo avisa indicando la línea (nunca muestra su
+contenido) y lo ignora.
+
 ## Uso
 
 1. Abre un libro.
