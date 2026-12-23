@@ -224,5 +224,10 @@ ai_lookup.koplugin/
 ├── l10n/                      # traducciones de la interfaz (es.po)
 ├── spec/                      # pruebas
 ├── configuration.lua.sample   # configuración opcional (copiar a configuration.lua)
+├── LICENSE                    # licencia MIT
 └── README.md
 ```
+
+## Licencia
+
+AI Lookup se distribuye bajo la [licencia MIT](LICENSE).
