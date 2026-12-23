@@ -703,17 +703,33 @@ function AILookup:addToMainMenu(menu_items)
             },
             {
                 text = _("Restore default settings"),
+                keep_menu_open = true,
                 callback = function(touchmenu_instance)
-                    self.settings:reset()
-                    self.settings:flush()
-                    UIManager:show(InfoMessage:new{ text = _("Settings restored to defaults.") })
-                    if touchmenu_instance then
-                        touchmenu_instance:updateItems()
-                    end
+                    self:confirmRestoreDefaults(touchmenu_instance)
                 end,
             },
         },
     }
+end
+
+function AILookup:confirmRestoreDefaults(touchmenu_instance)
+    UIManager:show(ConfirmBox:new{
+        text = _("Restore default settings?\n\nThis also deletes the API key saved from the menu."),
+        ok_text = _("Restore"),
+        ok_callback = function()
+            -- reset() sustituye los datos por la tabla que reciba: sin ella
+            -- quedarian en nil.
+            self.settings:reset({})
+            self.settings:flush()
+            -- flush() puede dejar los ajustes anteriores, API key incluida,
+            -- en la copia de respaldo.
+            os.remove(self.settings.file .. ".old")
+            UIManager:show(InfoMessage:new{ text = _("Settings restored to defaults.") })
+            if touchmenu_instance then
+                touchmenu_instance:updateItems()
+            end
+        end,
+    })
 end
 
 function AILookup:editSetting(title, key, touchmenu_instance)
