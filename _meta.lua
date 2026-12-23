@@ -7,5 +7,5 @@ local _ = ok and translate or function(text) return text end
 return {
     fullname = "AI Lookup",
     description = _("Uses AI to explain the meaning and context of a selected word or phrase."),
-    version = "0.7.0",
+    version = "0.7.1",
 }
