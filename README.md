@@ -7,8 +7,9 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **Select a word while you read and an AI explains what it means, both in general
-and in that particular passage.** Free to use, on Kindle, Kobo, PocketBook and
-Android.
+and in that particular passage.** On Kindle, Kobo, PocketBook and Android, with the
+AI provider you choose: Groq (default), Google Gemini, OpenRouter or any
+[OpenAI-compatible one](#other-free-providers-openai-compatible). Free tiers work.
 
 <p align="center">
   <img src="docs/img/en/selection.svg" alt="Highlight menu with the AI Lookup button" width="32%">
@@ -51,6 +52,9 @@ koreader/plugins/ai_lookup.koplugin/main.lua
 Eject the device and **restart KOReader**.
 
 ### 3. Add your free API key
+
+The steps below use Groq, the default. To use another provider, see
+[other free providers](#other-free-providers-openai-compatible).
 
 1. Create an account at <https://console.groq.com> (no card required) and generate
    a key at <https://console.groq.com/keys>.
