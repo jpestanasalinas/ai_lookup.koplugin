@@ -194,6 +194,19 @@ Para añadir un idioma, copia `l10n/es.po` con el código que usa KOReader (p. e
 `fr.po` o `pt_BR.po`) y traduce cada `msgstr`, sin cambiar los marcadores `%1` y
 `%2`. No hace falta compilar el archivo.
 
+## Desarrollo
+
+Desde la raíz del repositorio:
+
+```
+luacheck .
+luajit spec/run.lua
+```
+
+Las pruebas solo necesitan LuaJIT;
+[luacheck](https://github.com/lunarmodules/luacheck) se instala aparte.
+GitHub Actions ejecuta ambas en cada pull request y en `main`.
+
 ## Estructura
 
 ```
@@ -203,11 +216,13 @@ ai_lookup.koplugin/
 ├── answercache.lua            # respuestas guardadas
 ├── apierror.lua               # mensajes de error de la API
 ├── netrequest.lua             # peticiones HTTP comunes
+├── textutil.lua               # Markdown y recorte del contexto
 ├── dictentry.lua              # entrada de diccionario: lectura y composición
 ├── dictview.lua               # ventana de la entrada de diccionario
 ├── updater.lua                # actualización desde el dispositivo
 ├── ai_lookup_i18n.lua         # carga de las traducciones
 ├── l10n/                      # traducciones de la interfaz (es.po)
+├── spec/                      # pruebas
 ├── configuration.lua.sample   # configuración opcional (copiar a configuration.lua)
 └── README.md
 ```

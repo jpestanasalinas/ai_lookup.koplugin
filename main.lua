@@ -38,6 +38,7 @@ local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
 local socketutil = require("socketutil")
 local util = require("util")
+local TextUtil = require("textutil")
 local Updater = require("updater")
 local Utf8Proc = require("ffi/utf8proc")
 local _ = require("ai_lookup_i18n")
@@ -83,7 +84,6 @@ local FALLBACK_LANGUAGE = "English"
 local REQUEST_BLOCK_TIMEOUT = 30
 local REQUEST_TOTAL_TIMEOUT = 90
 local MAX_ANSWER_CHARS = 4000
-local MAX_CONTEXT_CHARS = 1500
 
 -- Filtro por nombre para la lista de modelos: la API no expone si un modelo
 -- es de pago, de audio o preview, asi que descartamos los que no son modelos
@@ -103,92 +103,6 @@ local function is_usable_chat_model(id)
     return true
 end
 
--- Convierte la respuesta Markdown del modelo a texto plano: se usa para el
--- boton "Copy" (para que se copie texto legible, sin asteriscos ni etiquetas).
-local function markdown_to_plain(text)
-    if not text then
-        return text
-    end
-    text = text:gsub("\r\n", "\n"):gsub("\r", "\n")
-    text = text:gsub("```[%w]*\n?", "")
-    text = text:gsub("```", "")
-    text = text:gsub("`(.-)`", "%1")
-    -- Encabezados al inicio de linea
-    text = text:gsub("\n#+%s*", "\n")
-    text = text:gsub("^#+%s*", "")
-    -- Vinetas de lista -> punto medio
-    text = text:gsub("\n%s*[%*%-]%s+", "\n• ")
-    text = text:gsub("^%s*[%*%-]%s+", "• ")
-    -- Negrita y cursiva
-    text = text:gsub("%*%*(.-)%*%*", "%1")
-    text = text:gsub("__(.-)__", "%1")
-    text = text:gsub("%*(.-)%*", "%1")
-    return text
-end
-
--- Escapa los caracteres con significado en HTML para no inyectar etiquetas
--- procedentes del modelo (solo anadimos despues las que controlamos nosotros).
-local function escape_html(text)
-    text = text:gsub("&", "&amp;")
-    text = text:gsub("<", "&lt;")
-    text = text:gsub(">", "&gt;")
-    return text
-end
-
--- Solo negrita y cursiva. Se aplica despues de escapar HTML y en este orden
--- (negrita antes que cursiva) para que "**x**" no se confunda con "*x*".
-local function apply_inline_markup(text)
-    text = text:gsub("%*%*(.-)%*%*", "<b>%1</b>")
-    text = text:gsub("%*(.-)%*", "<i>%1</i>")
-    return text
-end
-
--- Convierte la respuesta Markdown del modelo a HTML restringido (negrita,
--- cursiva y listas), que es lo que KOReader sabe renderizar en el TextViewer
--- (text_format = "html"). Cualquier otra sintaxis se deja como texto.
-local function markdown_to_html(text)
-    if not text then
-        return text
-    end
-    text = text:gsub("\r\n", "\n"):gsub("\r", "\n")
-    text = text:gsub("```[%w]*\n?", "")
-    text = text:gsub("```", "")
-    text = text:gsub("`(.-)`", "%1")
-    text = escape_html(text)
-
-    local out = {}
-    local in_list = false
-    for line in (text .. "\n"):gmatch("(.-)\n") do
-        local list_item = line:match("^%s*[%-%*]%s+(.*)$")
-        local heading = line:match("^%s*#+%s*(.*)$")
-        if heading and heading ~= "" then
-            if in_list then
-                out[#out + 1] = "</ul>"
-                in_list = false
-            end
-            out[#out + 1] = "<b>" .. apply_inline_markup(heading) .. "</b>"
-        elseif list_item then
-            if not in_list then
-                out[#out + 1] = "<ul>"
-                in_list = true
-            end
-            out[#out + 1] = "<li>" .. apply_inline_markup(list_item) .. "</li>"
-        else
-            if in_list then
-                out[#out + 1] = "</ul>"
-                in_list = false
-            end
-            if line ~= "" then
-                out[#out + 1] = apply_inline_markup(line) .. "<br/>"
-            end
-        end
-    end
-    if in_list then
-        out[#out + 1] = "</ul>"
-    end
-    return table.concat(out, "\n")
-end
-
 -- Devuelve la longitud en bytes del primer caracter UTF-8 de la cadena.
 local function first_char_len(s)
     local b = s:byte(1)
@@ -205,35 +119,6 @@ local function first_char_len(s)
     return 1
 end
 
--- Indica si el byte es de continuacion UTF-8 (no inicia un caracter).
-local function is_continuation_byte(b)
-    return b ~= nil and b >= 0x80 and b < 0xC0
-end
-
--- Primeros max_bytes bytes de la cadena, sin partir un caracter UTF-8.
-local function utf8_head(s, max_bytes)
-    if #s <= max_bytes then
-        return s
-    end
-    local last = max_bytes
-    while last > 0 and is_continuation_byte(s:byte(last + 1)) do
-        last = last - 1
-    end
-    return s:sub(1, last)
-end
-
--- Ultimos max_bytes bytes de la cadena, sin partir un caracter UTF-8.
-local function utf8_tail(s, max_bytes)
-    if #s <= max_bytes then
-        return s
-    end
-    local first = #s - max_bytes + 1
-    while is_continuation_byte(s:byte(first)) do
-        first = first + 1
-    end
-    return s:sub(first)
-end
-
 -- Quita los espacios y saltos de linea de los extremos, habituales al pegar un
 -- valor. Lo que no es una cadena se devuelve tal cual.
 local function trim(value)
@@ -241,34 +126,6 @@ local function trim(value)
         return value
     end
     return (value:match("^%s*(.-)%s*$"))
-end
-
-local function collapse_spaces(s)
-    return ((s or ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
-end
-
--- Une el texto anterior, la seleccion marcada con [[...]] y el posterior. Si no
--- caben en MAX_CONTEXT_CHARS bytes, recorta los extremos mas alejados de la
--- seleccion, que se conserva siempre entera. Cada lado dispone de la mitad del
--- espacio, mas lo que no use el otro.
-local function build_context(selection, before, after)
-    local marked = "[[" .. collapse_spaces(selection) .. "]]"
-    before = collapse_spaces(before)
-    after = collapse_spaces(after)
-
-    -- Se descuentan los dos espacios que rodean la seleccion.
-    local available = math.max(0, MAX_CONTEXT_CHARS - #marked - 2)
-    local before_budget = math.max(math.floor(available / 2), available - #after)
-    local after_budget = available - math.min(#before, before_budget)
-
-    if #before > before_budget then
-        before = "…" .. utf8_tail(before, before_budget)
-    end
-    if #after > after_budget then
-        after = utf8_head(after, after_budget) .. "…"
-    end
-
-    return collapse_spaces(before .. " " .. marked .. " " .. after)
 end
 
 -- Pone en mayuscula la primera letra de la seleccion (seguro en UTF-8).
@@ -476,7 +333,7 @@ function AILookup:getBookDescription()
 end
 
 function AILookup:buildUserPrompt(config, selection, before, after)
-    local context = build_context(selection, before, after)
+    local context = TextUtil.buildContext(selection, before, after)
 
     if config.answer_style == "explanation" then
         return T(
@@ -763,9 +620,9 @@ end
 
 function AILookup:showResult(selection, text, refresh_callback)
     local output_format = self:getConfig().output_format
-    local plain = markdown_to_plain(text)
+    local plain = TextUtil.markdownToPlain(text)
     if #plain > MAX_ANSWER_CHARS then
-        plain = utf8_head(plain, MAX_ANSWER_CHARS) .. "…"
+        plain = TextUtil.utf8Head(plain, MAX_ANSWER_CHARS) .. "…"
         text = plain
     end
 
@@ -773,7 +630,7 @@ function AILookup:showResult(selection, text, refresh_callback)
     if output_format == "plain" then
         display_text = plain
     else
-        display_text = markdown_to_html(text)
+        display_text = TextUtil.markdownToHtml(text)
         text_format = "html"
     end
 
