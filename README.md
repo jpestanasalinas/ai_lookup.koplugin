@@ -1,288 +1,281 @@
-# AI Lookup para KOReader
+# AI Lookup for KOReader
+
+**English** · [Español](README.es.md)
 
 [![CI](https://github.com/jpestanasalinas/ai_lookup.koplugin/actions/workflows/ci.yml/badge.svg)](https://github.com/jpestanasalinas/ai_lookup.koplugin/actions/workflows/ci.yml)
-[![Última versión](https://img.shields.io/github/v/release/jpestanasalinas/ai_lookup.koplugin?label=versi%C3%B3n)](https://github.com/jpestanasalinas/ai_lookup.koplugin/releases/latest)
-[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/jpestanasalinas/ai_lookup.koplugin?label=release)](https://github.com/jpestanasalinas/ai_lookup.koplugin/releases/latest)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**Selecciona una palabra mientras lees y una IA te explica qué significa, en
-general y en ese pasaje concreto.** Gratis, en Kindle, Kobo, PocketBook y Android.
+**Select a word while you read and an AI explains what it means, both in general
+and in that particular passage.** Free to use, on Kindle, Kobo, PocketBook and
+Android.
 
 <p align="center">
-  <img src="docs/img/seleccion.svg" alt="Menú de resaltado con el botón AI Lookup" width="32%">
-  <img src="docs/img/respuesta.svg" alt="Respuesta en forma de entrada de diccionario" width="32%">
-  <img src="docs/img/ajustes.svg" alt="Menú de ajustes de AI Lookup" width="32%">
+  <img src="docs/img/en/selection.svg" alt="Highlight menu with the AI Lookup button" width="32%">
+  <img src="docs/img/en/answer.svg" alt="Answer laid out as a dictionary entry" width="32%">
+  <img src="docs/img/en/settings.svg" alt="AI Lookup settings menu" width="32%">
 </p>
-<p align="center"><em>Selecciona · Lee la respuesta · Ajusta a tu gusto (ilustraciones, no capturas reales)</em></p>
+<p align="center"><em>Select · Read the answer · Adjust it to your taste (illustrations, not real screenshots)</em></p>
 
-[Instalación](#instalación) · [Uso](#uso) · [Ajustes](#ajustes) ·
-[Actualizar](#actualización-desde-el-propio-dispositivo) ·
-[Problemas frecuentes](#problemas-frecuentes)
+[Installation](#installation) · [Usage](#usage) · [Settings](#settings) ·
+[Updating](#updating-from-the-device) · [Troubleshooting](#troubleshooting)
 
-## Instalación
+## Installation
 
-> Los nombres de menús y botones son los de KOReader en español; en otros
-> idiomas aparecen en inglés.
+You need KOReader already installed and a Wi-Fi connection. There are three steps.
 
-Necesitas KOReader ya instalado y conexión wifi. Son tres pasos.
+### 1. Download the plugin
 
-### 1. Descarga el plugin
+Download **Source code (zip)** from the
+[latest release](https://github.com/jpestanasalinas/ai_lookup.koplugin/releases/latest),
+unzip it and **rename the folder** to `ai_lookup.koplugin` (it comes with the
+version number in its name, and KOReader won't load it like that).
 
-Descarga **Source code (zip)** de la
-[última versión](https://github.com/jpestanasalinas/ai_lookup.koplugin/releases/latest),
-descomprímelo y **renombra la carpeta** a `ai_lookup.koplugin` (viene con el
-número de versión en el nombre y así KOReader no la carga).
+### 2. Copy it to your device
 
-### 2. Cópialo al dispositivo
+Connect the device to your computer and copy the folder into `plugins`:
 
-Conecta el dispositivo al ordenador y copia la carpeta dentro de `plugins`:
-
-| Dispositivo | Carpeta de destino |
+| Device | Destination folder |
 | --- | --- |
 | Kindle | `koreader/plugins/` |
-| Kobo | `.adds/koreader/plugins/` (carpeta oculta) |
+| Kobo | `.adds/koreader/plugins/` (hidden folder) |
 | PocketBook | `applications/koreader/plugins/` |
-| Android | `koreader/plugins/` en el almacenamiento interno |
+| Android | `koreader/plugins/` in internal storage |
 
-Debe quedar así:
+It should end up like this:
 
 ```
 koreader/plugins/ai_lookup.koplugin/main.lua
 ```
 
-Expulsa el dispositivo y **reinicia KOReader**.
+Eject the device and **restart KOReader**.
 
-### 3. Pon tu API key gratuita
+### 3. Add your free API key
 
-1. Crea una cuenta en <https://console.groq.com> (no pide tarjeta) y genera una
-   clave en <https://console.groq.com/keys>.
-2. En KOReader abre **Buscar → Ajustes de AI Lookup → Introducir la API key** y pégala.
+1. Create an account at <https://console.groq.com> (no card required) and generate
+   a key at <https://console.groq.com/keys>.
+2. In KOReader, open **Search → AI Lookup settings → Set API key** and paste it.
 
-Listo. Si no ves el menú, activa el plugin en
-**Herramientas → Gestión de complementos**.
+Done. If you don't see the menu, enable the plugin in
+**Tools → Plugin management**.
 
 > [!TIP]
-> Teclear la clave en un e-reader es incómodo: puedes copiar
-> `configuration.lua.sample` como `configuration.lua`, pegar ahí la clave desde el
-> ordenador y reiniciar KOReader.
+> Typing a key on an e-reader is tedious: you can copy
+> `configuration.lua.sample` to `configuration.lua`, paste the key there from your
+> computer and restart KOReader.
 
 <details>
-<summary>Instalación con git (para desarrolladores)</summary>
+<summary>Installing with git (for developers)</summary>
 
-Desde la carpeta `plugins` de KOReader:
+From KOReader's `plugins` folder:
 
 ```
 git clone https://github.com/jpestanasalinas/ai_lookup.koplugin.git
 ```
 
-En este caso se actualiza con `git pull`.
+In this case you update with `git pull`.
 
 </details>
 
-## Uso
+## Usage
 
-1. Abre un libro.
-2. Mantén pulsada una palabra. Si se abre el diccionario, pulsa **AI Lookup**
-   en su ventana.
-3. Para una frase, arrastra sobre ella y pulsa **AI Lookup** en el menú de
-   resaltado. Ese menú también sale con una sola palabra si arrastras un poco.
-4. Espera unos segundos: verás la respuesta. Puedes copiarla con **Copiar**.
+1. Open a book.
+2. Long-press a word. If the dictionary opens, tap **AI Lookup** in its window.
+3. For a phrase, drag over it and tap **AI Lookup** in the highlight menu. That
+   menu also appears for a single word if you drag a little.
+4. Wait a few seconds for the answer. You can copy it with **Copy**.
 
-Con **Guardar como nota** se resalta la selección y la respuesta se guarda, en texto
-plano, como nota de ese resaltado. Si el resaltado ya tiene una nota, puedes
-añadir la respuesta al final (**Añadir**), sustituirla (**Reemplazar**) o cancelar.
+**Save as note** highlights the selection and stores the answer, as plain text, in
+that highlight's note. If the highlight already has a note, you can add the answer
+to the end (**Append**), overwrite it (**Replace**) or cancel.
 
-El botón de la ventana del diccionario requiere KOReader v2026.07 o posterior;
-en versiones anteriores usa el menú de resaltado. Solo aparece cuando la palabra
-consultada es la seleccionada en el libro, porque es la única de la que hay
-contexto: no sale en Wikipedia, en búsquedas escritas a mano ni al consultar una
-palabra de una definición.
+The button in the dictionary window requires KOReader v2026.07 or later; on older
+versions use the highlight menu. It only appears when the word being looked up is
+the one selected in the book, because that's the only one with context: it isn't
+shown in Wikipedia, for searches typed by hand, or when looking up a word from
+within a definition.
 
-### Estilo de diccionario
+### Dictionary style
 
-Con el estilo `Diccionario` (por defecto) la respuesta se muestra en una ventana
-propia, compuesta como la entrada de un diccionario impreso: lema, etimología,
-acepciones numeradas (máximo 3) con su categoría y un ejemplo en *cursiva*,
-sinónimos, antónimos y, al final, el sentido en el pasaje que estás leyendo:
+With the `Dictionary` style (the default) the answer opens in its own window, laid
+out like an entry in a printed dictionary: headword, etymology, up to 3 numbered
+senses with their part of speech and an example in *italics*, synonyms, antonyms
+and, at the end, what it means in the passage you're reading:
 
 ```
-efímero, ra
-Del gr. ephḗmeros 'de un día'.
+ephemeral
+From Gr. ephḗmeros 'lasting a day'.
 
-1. adj. Pasajero, de corta duración. «La fama es efímera»
-2. adj. Que dura un solo día. «Una flor efímera»
-Sin. fugaz, breve.
-Ant. duradero.
+1. adj. Lasting a very short time. "Fame is ephemeral"
+2. adj. Living or lasting a single day. "An ephemeral flower"
+Syn. fleeting, brief.
+Ant. lasting.
 
-◆ En este pasaje (acep. 1): ...
+◆ In this passage (sense 1): ...
 ```
 
-El tamaño de letra es el que tengas en los diccionarios de KOReader. Con
-`Formato de salida: Texto sin formato` la misma entrada se muestra sin formato en el visor
-de texto. Si el modelo no devuelve la entrada en el formato esperado, se muestra
-su respuesta tal cual. El botón **Copiar** copia el texto sin marcas de formato.
+The font size is the one you use for KOReader's dictionaries. With
+`Output format: Plain text` the same entry is shown unformatted in the text
+viewer. If the model doesn't return the entry in the expected format, its answer
+is shown as it is. The **Copy** button copies the text without formatting marks.
 
-## Ajustes
+## Settings
 
-Desde **Buscar → Ajustes de AI Lookup** puedes cambiar:
+Under **Search → AI Lookup settings** you can change:
 
-- **Modelo**: por defecto `openai/gpt-oss-120b` (Groq retiró
-  `llama-3.3-70b-versatile` el 2026-08-16). Desde este menú puedes **elegir
-  entre los modelos disponibles para tu API key** (se consultan al proveedor) o
-  escribirlo manualmente.
-- **Endpoint de la API**: por defecto el de Groq.
-- **Idioma de la respuesta**: por defecto, el idioma de la interfaz de KOReader (o
-  `English` si no está en la lista). Puedes elegir otro de una lista de idiomas
-  comunes o escribirlo manualmente; el que guardes se mantiene aunque cambies el
-  idioma de KOReader.
-- **Estilo de la respuesta**: `Diccionario` (por defecto) pide la respuesta con forma de
-  entrada de diccionario; `Explicación` recupera el estilo anterior (una
-  explicación general y otra del contexto). Pulsa el botón para alternar.
-- **Formato de salida**: `Con formato` (por defecto) muestra negritas, cursiva y
-  listas renderizadas; `Texto sin formato` muestra texto sin formato. Útil si tu
-  dispositivo muestra etiquetas HTML en crudo (p. ej. algunos Kindle).
-- **Palabras de contexto**: cuántas palabras de contexto se envían (por defecto 40).
+- **Model**: `openai/gpt-oss-120b` by default. From this menu you can **choose
+  among the models available to your API key** (fetched from the provider) or type
+  one in.
+- **API endpoint**: Groq's by default.
+- **Answer language**: by default, KOReader's interface language (or `English` if
+  it isn't in the list). You can pick another from a list of common languages or
+  type it in; once saved, it stays even if you change KOReader's language.
+- **Answer style**: `Dictionary` (default) asks for a dictionary entry;
+  `Explanation` gives a general explanation plus one of the context. Tap the
+  button to switch.
+- **Output format**: `Formatted` (default) renders bold, italics and lists;
+  `Plain text` doesn't. Useful if your device shows raw HTML tags (some Kindles,
+  for example).
+- **Context words**: how many words of context are sent (40 by default).
 
-### Archivo de configuración
+### Configuration file
 
-Si prefieres un archivo, renombra `configuration.lua.sample` a
-`configuration.lua` y rellena los valores. Los ajustes guardados desde el menú
-tienen prioridad sobre este archivo.
+If you prefer a file, rename `configuration.lua.sample` to `configuration.lua` and
+fill in the values. Settings saved from the menu take precedence over this file.
 
-El archivo se lee una vez al iniciar KOReader: reinícialo después de editarlo.
-Si tiene errores, el plugin lo avisa indicando la línea (nunca muestra su
-contenido) y lo ignora.
+The file is read once when KOReader starts, so restart it after editing. If it has
+errors, the plugin reports the line (it never shows the contents) and ignores the
+file.
 
-## Qué se envía
+## What gets sent
 
-- la palabra o frase seleccionada,
-- las palabras que la rodean (`Palabras de contexto`, por defecto 40 antes y 40 después),
-- el título y autor del libro (si el EPUB los incluye),
-- el idioma en el que quieres la respuesta.
+- the selected word or phrase,
+- the words around it (`Context words`, by default 40 before and 40 after),
+- the book's title and author (if the EPUB includes them),
+- the language you want the answer in.
 
-## Respuestas guardadas
+## Saved answers
 
-Cada respuesta correcta se guarda en el dispositivo. Si repites una consulta con
-la misma selección, contexto, libro, modelo, endpoint, idioma y estilo, se
-muestra al momento, sin conexión ni gasto de cuota, con el título
-**AI Lookup (guardada)**. El botón **Consultar de nuevo** repite la consulta y sustituye la
-respuesta guardada.
+Every successful answer is stored on the device. If you repeat a lookup with the
+same selection, context, book, model, endpoint, language and style, it appears
+instantly, offline and without using any quota, titled **AI Lookup (saved)**.
+**Ask again** repeats the lookup and replaces the saved answer.
 
-Se conservan las 100 respuestas más recientes, en
-`settings/ai_lookup_cache.lua`. Para borrarlas, usa **Ajustes de AI Lookup →
-Borrar las respuestas guardadas**.
+The 100 most recent answers are kept in `settings/ai_lookup_cache.lua`. To delete
+them, use **AI Lookup settings → Clear saved answers**.
 
-## Actualización desde el propio dispositivo
+## Updating from the device
 
-El plugin puede actualizarse solo, sin conectar el dispositivo al ordenador:
+The plugin can update itself, without connecting the device to a computer:
 
-1. Abre **Buscar → Ajustes de AI Lookup → Buscar actualizaciones (v…)**.
-2. Si hay una versión nueva, confirma **Actualizar**. Se descarga e instala sola.
-3. Reinicia KOReader cuando te lo pida.
+1. Open **Search → AI Lookup settings → Check for updates (v…)**.
+2. If there's a new version, confirm with **Update**. It downloads and installs.
+3. Restart KOReader when asked.
 
-La versión instalada es la que aparece en el propio menú. La comprobación es
-manual: nunca se conecta a internet por su cuenta.
+The installed version is the one shown in that menu entry. Checking is manual: the
+plugin never goes online for updates on its own.
 
-- La actualización conserva tu archivo `configuration.lua` (la API key).
-- **Si instalaste el plugin con `git clone`**, actualiza con `git pull` desde la
-  carpeta del plugin; la actualización automática está desactivada en ese caso
-  para no borrar el repositorio.
-- Puedes cancelar tocando la pantalla mientras se descarga; el reemplazo de
-  archivos ya no se interrumpe.
-- Si algo falla durante la instalación, el plugin restaura la versión anterior.
-  Si tampoco puede restaurarla, te indica en qué carpeta ha quedado la copia.
+- Updating keeps your `configuration.lua` file (your API key).
+- **If you installed the plugin with `git clone`**, update with `git pull` from the
+  plugin folder; automatic updates are disabled in that case so the repository
+  isn't deleted.
+- You can cancel by tapping the screen while it downloads; once files are being
+  replaced it can no longer be interrupted.
+- If anything fails during installation, the plugin restores the previous version.
+  If it can't restore it either, it tells you which folder holds the copy.
 
-## Otros proveedores gratuitos (compatible con OpenAI)
+## Other free providers (OpenAI-compatible)
 
-- **Google Gemini** (nivel gratuito):
+- **Google Gemini** (free tier):
   - endpoint: `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`
-  - modelo: `gemini-3.8-flash`
-  - API key gratis en <https://aistudio.google.com/apikey>
-  - [lista oficial de modelos](https://ai.google.dev/gemini-api/docs/models)
-- **OpenRouter** (modelos `:free`):
+  - model: `gemini-3.8-flash`
+  - free API key at <https://aistudio.google.com/apikey>
+  - [official model list](https://ai.google.dev/gemini-api/docs/models)
+- **OpenRouter** (`:free` models):
   - endpoint: `https://openrouter.ai/api/v1/chat/completions`
-  - modelo: uno que termine en `:free`, p. ej. `google/gemma-4-31b-it:free`
-  - API key en <https://openrouter.ai/keys>
-  - [lista oficial de modelos gratuitos](https://openrouter.ai/models?max_price=0)
+  - model: one ending in `:free`, e.g. `google/gemma-4-31b-it:free`
+  - API key at <https://openrouter.ai/keys>
+  - [official list of free models](https://openrouter.ai/models?max_price=0)
 
-Cambia el endpoint y el modelo en **Ajustes de AI Lookup**, y usa la API key del
-proveedor correspondiente.
+Change the endpoint and model in **AI Lookup settings**, and use that provider's
+API key.
 
-Los proveedores retiran modelos con el tiempo. Si un ejemplo deja de funcionar,
-usa **Elegir un modelo de la lista**, que consulta los modelos disponibles
-para tu API key, o revisa la lista oficial del proveedor.
+Providers retire models over time. If an example stops working, use **Choose model
+from available list**, which fetches the models available to your API key, or check
+the provider's official list.
 
-## Problemas frecuentes
+## Troubleshooting
 
-| Problema | Solución |
+| Problem | Solution |
 | --- | --- |
-| No aparece **AI Lookup** en el menú | Comprueba que la carpeta se llama exactamente `ai_lookup.koplugin`, reinicia KOReader y mira **Gestión de complementos**. |
-| Aviso de que no hay API key | Añade la clave en **Buscar → Ajustes de AI Lookup → Introducir la API key**. |
-| El modelo ya no existe | Usa **Elegir un modelo de la lista**. |
-| Se ven etiquetas HTML en la respuesta | Cambia **Formato de salida** a `Texto sin formato`. |
-| No sale el botón en el diccionario | Requiere KOReader v2026.07; usa el menú de resaltado. |
+| **AI Lookup** isn't in the menu | Check that the folder is named exactly `ai_lookup.koplugin`, restart KOReader and look in **Plugin management**. |
+| It says there's no API key | Add it under **Search → AI Lookup settings → Set API key**. |
+| The model no longer exists | Use **Choose model from available list**. |
+| HTML tags show up in the answer | Set **Output format** to `Plain text`. |
+| No button in the dictionary | It requires KOReader v2026.07; use the highlight menu. |
 
-## Notas
+## Notes
 
-- La respuesta se obtiene en segundo plano (en un subproceso), así que la
-  interfaz sigue respondiendo y puedes cancelar la consulta tocando la pantalla
-  mientras aparece «Consultando a la IA…».
-- Compatible con Kindle, Kobo, PocketBook y Android.
-- La API key se guarda en el dispositivo, en `settings/ai_lookup.lua`.
-  No la compartas.
-- Este plugin envía tu selección y su contexto a un servicio externo. Tenlo en
-  cuenta si lees contenido sensible.
+- The answer is fetched in the background (in a subprocess), so the interface stays
+  responsive and you can cancel by tapping the screen while "Consulting the AI…" is
+  shown.
+- Works on Kindle, Kobo, PocketBook and Android.
+- The API key is stored on the device, in `settings/ai_lookup.lua`. Don't share it.
+- This plugin sends your selection and its context to an external service. Keep
+  that in mind if you read sensitive content.
 
-## Traducciones
+## Translations
 
-La interfaz sigue el idioma de KOReader. El texto base está en inglés y hay
-traducción al español (`l10n/es.po`); en los demás idiomas se muestra en inglés,
-salvo los textos que KOReader ya traduce.
+The interface follows KOReader's language. The source text is in English and there
+is a Spanish translation (`l10n/es.po`); other languages show English, except for
+strings KOReader already translates.
 
-Para añadir un idioma, copia `l10n/es.po` con el código que usa KOReader (p. ej.
-`fr.po` o `pt_BR.po`) y traduce cada `msgstr`, sin cambiar los marcadores `%1` y
-`%2`. No hace falta compilar el archivo.
+To add a language, copy `l10n/es.po` under the code KOReader uses (e.g. `fr.po` or
+`pt_BR.po`) and translate each `msgstr`, leaving the `%1` and `%2` markers as they
+are. The file doesn't need compiling. Contributions are welcome.
 
-## Desarrollo
+## Development
 
-Desde la raíz del repositorio:
+From the repository root:
 
 ```
 luacheck .
 luajit spec/run.lua
 ```
 
-Las pruebas solo necesitan LuaJIT;
-[luacheck](https://github.com/lunarmodules/luacheck) se instala aparte.
-GitHub Actions ejecuta ambas en cada pull request y en `main`.
+The tests only need LuaJIT;
+[luacheck](https://github.com/lunarmodules/luacheck) is installed separately.
+GitHub Actions runs both on every pull request and on `main`.
 
-## Estructura
+## Layout
 
 ```
 ai_lookup.koplugin/
-├── _meta.lua                 # metadatos del plugin
-├── main.lua                  # lógica e interfaz del plugin
-├── ai_lookup_api.lua         # peticiones al modelo y lista de modelos
-├── ai_lookup_task.lua        # tareas de red en segundo plano
-├── ai_lookup_answercache.lua # respuestas guardadas
-├── ai_lookup_apierror.lua    # mensajes de error de la API
-├── ai_lookup_netrequest.lua  # peticiones HTTP comunes
-├── ai_lookup_textutil.lua    # Markdown y recorte del contexto
-├── ai_lookup_dictentry.lua   # entrada de diccionario: lectura y composición
-├── ai_lookup_dictview.lua    # ventana de la entrada de diccionario
-├── ai_lookup_notesave.lua    # guardar la respuesta como nota
-├── ai_lookup_updater.lua     # actualización desde el dispositivo
-├── ai_lookup_i18n.lua        # carga de las traducciones
-├── docs/img/                 # ilustraciones del README
-├── l10n/                     # traducciones de la interfaz (es.po)
-├── spec/                     # pruebas
-├── configuration.lua.sample  # configuración opcional (copiar a configuration.lua)
-├── LICENSE                   # licencia MIT
-└── README.md
+├── _meta.lua                 # plugin metadata
+├── main.lua                  # plugin logic and interface
+├── ai_lookup_api.lua         # model requests and model list
+├── ai_lookup_task.lua        # background network tasks
+├── ai_lookup_answercache.lua # saved answers
+├── ai_lookup_apierror.lua    # API error messages
+├── ai_lookup_netrequest.lua  # shared HTTP requests
+├── ai_lookup_textutil.lua    # Markdown and context trimming
+├── ai_lookup_dictentry.lua   # dictionary entry: parsing and layout
+├── ai_lookup_dictview.lua    # dictionary entry window
+├── ai_lookup_notesave.lua    # save the answer as a note
+├── ai_lookup_updater.lua     # on-device updates
+├── ai_lookup_i18n.lua        # loads translations
+├── docs/img/                 # README illustrations
+├── l10n/                     # interface translations (es.po)
+├── spec/                     # tests
+├── configuration.lua.sample  # optional configuration (copy to configuration.lua)
+├── LICENSE                   # MIT license
+├── README.md                 # this file
+└── README.es.md              # Spanish version
 ```
 
-Los módulos llevan el prefijo `ai_lookup_` porque KOReader comparte `require()` entre
-todos los plugins: un nombre genérico podría chocar con el de otro.
+Modules carry the `ai_lookup_` prefix because KOReader shares `require()` across
+all plugins: a generic name could clash with another one.
 
-## Licencia
+## License
 
-AI Lookup se distribuye bajo la [licencia MIT](LICENSE).
+AI Lookup is released under the [MIT license](LICENSE).
