@@ -17,8 +17,10 @@ return {
     -- Modelo a usar.
     model = "openai/gpt-oss-120b",
 
-    -- Idioma de la respuesta.
-    language = "Spanish",
+    -- Idioma de la respuesta. Si no se indica, se usa el de la interfaz de
+    -- KOReader (o ingles si no esta en la lista del selector). Para fijar otro,
+    -- quita el "--" de la linea siguiente.
+    -- language = "Spanish",
 
     -- Numero de palabras de contexto antes y despues de la seleccion.
     context_words = 40,

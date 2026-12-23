@@ -60,8 +60,10 @@ Opcionalmente, desde el mismo menú puedes cambiar:
   entre los modelos disponibles para tu API key** (se consultan al proveedor) o
   escribirlo manualmente.
 - **API endpoint**: por defecto el de Groq.
-- **Answer language**: por defecto `Spanish`. Puedes elegirlo de una lista de
-  idiomas comunes o escribirlo manualmente.
+- **Answer language**: por defecto, el idioma de la interfaz de KOReader (o
+  `English` si no está en la lista). Puedes elegir otro de una lista de idiomas
+  comunes o escribirlo manualmente; el que guardes se mantiene aunque cambies el
+  idioma de KOReader.
 - **Answer style**: `Dictionary` (por defecto) pide la respuesta con forma de
   entrada de diccionario; `Explanation` recupera el estilo anterior (una
   explicación general y otra del contexto). Pulsa el botón para alternar.

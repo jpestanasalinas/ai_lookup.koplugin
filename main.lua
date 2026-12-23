@@ -46,7 +46,6 @@ local T = require("ffi/util").template
 -- Valores por defecto: Groq es gratuito y solo requiere pegar una API key.
 local DEFAULT_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 local DEFAULT_MODEL = "openai/gpt-oss-120b"
-local DEFAULT_LANGUAGE = "Spanish"
 local DEFAULT_CONTEXT_WORDS = 40
 -- Estilo de la respuesta: "dictionary" (entrada de diccionario) o
 -- "explanation" (explicacion general + contextual, comportamiento original).
@@ -64,6 +63,21 @@ local LANGUAGES = {
     "Greek", "Romanian", "Hungarian", "Hebrew", "Indonesian", "Vietnamese",
     "Thai",
 }
+
+-- Codigo de idioma de la interfaz de KOReader, sin la region, al idioma de
+-- respuesta correspondiente de LANGUAGES. "C" es el ingles sin traducir.
+local LANGUAGE_BY_CODE = {
+    C = "English", en = "English", es = "Spanish", fr = "French",
+    de = "German", it = "Italian", pt = "Portuguese", nl = "Dutch",
+    pl = "Polish", ru = "Russian", uk = "Ukrainian", tr = "Turkish",
+    ar = "Arabic", zh = "Chinese", ja = "Japanese", ko = "Korean",
+    hi = "Hindi", ca = "Catalan", gl = "Galician", eu = "Basque",
+    sv = "Swedish", nb = "Norwegian", da = "Danish", fi = "Finnish",
+    cs = "Czech", el = "Greek", ro = "Romanian", hu = "Hungarian",
+    he = "Hebrew", id = "Indonesian", vi = "Vietnamese", th = "Thai",
+}
+-- Si el idioma de la interfaz no esta en la tabla.
+local FALLBACK_LANGUAGE = "English"
 
 local REQUEST_BLOCK_TIMEOUT = 30
 local REQUEST_TOTAL_TIMEOUT = 90
@@ -273,6 +287,13 @@ local function capitalize_first(text)
     return upper .. rest
 end
 
+-- Idioma de respuesta mientras no se elija otro: el de la interfaz de KOReader.
+local function default_language()
+    -- Puede llevar region ("pt_BR", "it_IT"): solo cuenta la primera parte.
+    local code = type(_.current_lang) == "string" and _.current_lang:match("^%a+")
+    return LANGUAGE_BY_CODE[code] or FALLBACK_LANGUAGE
+end
+
 local AILookup = WidgetContainer:extend{
     name = "ai_lookup",
     is_doc_only = true,
@@ -427,7 +448,7 @@ function AILookup:getConfig()
         api_key = pick("api_key", ""),
         endpoint = pick("endpoint", DEFAULT_ENDPOINT),
         model = pick("model", DEFAULT_MODEL),
-        language = pick("language", DEFAULT_LANGUAGE),
+        language = pick("language", default_language()),
         context_words = pick("context_words", DEFAULT_CONTEXT_WORDS),
         answer_style = pick("answer_style", DEFAULT_ANSWER_STYLE),
         output_format = pick("output_format", DEFAULT_OUTPUT_FORMAT),
