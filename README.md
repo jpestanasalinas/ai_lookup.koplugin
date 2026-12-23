@@ -4,7 +4,8 @@ Plugin de KOReader que, al seleccionar una palabra o frase mientras lees,
 consulta a un modelo de IA gratuito su **significado general** y su
 **significado dentro del contexto** (el párrafo donde aparece).
 
-Al seleccionar texto aparece un botón **AI Lookup** en el menú de resaltado.
+Al seleccionar texto aparece un botón **AI Lookup** en el menú de resaltado y,
+desde KOReader v2026.07, también en la ventana del diccionario.
 Al pulsarlo, el plugin envía a la IA:
 
 - la palabra o frase seleccionada,
@@ -82,10 +83,17 @@ contenido) y lo ignora.
 ## Uso
 
 1. Abre un libro.
-2. Selecciona una palabra: mantén pulsado sobre ella (si tienes activado
-   «Diccionario con selección de una palabra», tendrás que arrastrar un poco).
-3. En el menú que aparece pulsa **AI Lookup**.
+2. Mantén pulsada una palabra. Si se abre el diccionario, pulsa **AI Lookup**
+   en su ventana.
+3. Para una frase, arrastra sobre ella y pulsa **AI Lookup** en el menú de
+   resaltado. Ese menú también sale con una sola palabra si arrastras un poco.
 4. Espera unos segundos: verás la respuesta. Puedes copiarla con **Copy**.
+
+El botón de la ventana del diccionario requiere KOReader v2026.07 o posterior;
+en versiones anteriores usa el menú de resaltado. Solo aparece cuando la palabra
+consultada es la seleccionada en el libro, porque es la única de la que hay
+contexto: no sale en Wikipedia, en búsquedas escritas a mano ni al consultar una
+palabra de una definición.
 
 ### Estilo de diccionario
 

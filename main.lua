@@ -2,9 +2,10 @@
 AI Lookup
 
 Al seleccionar una palabra o frase mientras lees, anade un boton "AI Lookup"
-al menu de resaltado de KOReader. Envia la seleccion junto con el contexto
-cercano (palabras anteriores y posteriores, es decir, el parrafo) a un modelo
-de IA gratuito con API compatible con OpenAI y muestra la respuesta.
+al menu de resaltado de KOReader y a la ventana del diccionario. Envia la
+seleccion junto con el contexto cercano (palabras anteriores y posteriores, es
+decir, el parrafo) a un modelo de IA gratuito con API compatible con OpenAI y
+muestra la respuesta.
 
 Por defecto usa Groq, que es gratuito y solo necesita una API key
 (https://console.groq.com). El endpoint y el modelo se pueden cambiar desde el
@@ -328,6 +329,10 @@ function AILookup:init()
         end)
     end
 
+    -- Y en la ventana del diccionario, que es lo que suele abrirse al mantener
+    -- pulsada una sola palabra.
+    self:addDictionaryButton()
+
     if self.ui and self.ui.menu then
         self.ui.menu:registerToMainMenu(self)
     end
@@ -340,6 +345,46 @@ function AILookup:init()
             UIManager:show(InfoMessage:new{ text = config_error })
         end)
     end
+end
+
+-- addToDictButtons existe desde KOReader v2026.07; en versiones anteriores no se
+-- anade el boton.
+function AILookup:addDictionaryButton()
+    local dictionary = self.ui and self.ui.dictionary
+    if not dictionary or not dictionary.addToDictButtons then
+        return
+    end
+    dictionary:addToDictButtons({
+        id = "ai_lookup",
+        text = _("AI Lookup"),
+        -- Fila propia que no depende de la personalizacion de botones: asi
+        -- aparece tambien a quien ya habia cambiado la disposicion.
+        conditional = true,
+        show_func = function(dict_popup)
+            return self:isSelectionLookup(dict_popup)
+        end,
+        callback = function(dict_popup)
+            self:lookup(dict_popup.highlight)
+        end,
+    })
+end
+
+-- Indica si la ventana muestra la palabra seleccionada en el libro, que es la
+-- unica de la que hay contexto. No es asi en Wikipedia, en las busquedas
+-- escritas a mano ni en las de una palabra tomada de otra definicion, aunque
+-- estas ultimas conserven la seleccion original.
+function AILookup:isSelectionLookup(dict_popup)
+    if dict_popup.is_wiki then
+        return false
+    end
+    local selected = dict_popup.highlight and dict_popup.highlight.selected_text
+    if not selected or not selected.text or selected.text == "" then
+        return false
+    end
+    -- La ventana guarda la palabra ya limpia, asi que se compara del mismo modo.
+    local dictionary = self.ui.dictionary
+    return dict_popup.word == dictionary:cleanSelection(selected.text)
+        or dict_popup.word == dictionary:cleanSelection(util.cleanupSelectedText(selected.text))
 end
 
 --==========================================================================
